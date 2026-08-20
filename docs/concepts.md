@@ -2,77 +2,76 @@
 
 ## YAML is the source of truth
 
-A host project should maintain panel intent in YAML and regenerate all CAD/manufacturing artifacts.
-The normal build does not require a pre-existing `.kicad_pcb` or `.kicad_pro` file.
+A module repository maintains panel intent in YAML and regenerates CAD/manufacturing artifacts. No
+pre-existing `.kicad_pcb` or `.kicad_pro` is required.
 
-This avoids the common failure mode where a PDF, PCB front panel, ENIG panel, and metal drawing are
-edited independently and slowly drift apart.
+This prevents independent PCB, ENIG, overlay and metal masters from drifting apart.
 
-## Coordinate system
+## Coordinates are mechanical
 
-The physical upper-left corner of the panel is `(0, 0)`.
+The physical upper-left panel corner is `(0, 0)`; X increases right, Y increases down. Dimensions are
+millimeters. Circular openings use center X/Y plus diameter. Mechanical source values are loaded as
+`Decimal`.
 
-- positive X moves right,
-- positive Y moves down,
-- dimensions are millimeters,
-- circular openings use center X/Y plus diameter.
+## Eurorack dimensions are explicit
 
-The YAML convention uses decimal millimeter strings such as `"10.0000"`. Internally the model uses
-`Decimal`, avoiding binary floating-point as the source representation for mechanical dimensions.
+The current implementation is 3U-first with 128.5000 mm panel height. Known HP sizes use explicit
+published actual-width entries. If a width is not known, panelgen requires `panel.width_mm` instead of
+turning nominal rack pitch into an assumed manufacturing dimension.
 
-## Panel format
+## Elements describe hardware intent
 
-The current development implementation supports 3U Eurorack. Panel height is 128.5000 mm.
+Current element types are mounting hole, potentiometer, encoder, jack, LED, button, switch and generic
+hole. An element's opening is mechanical; additional semantics describe visible knob/cap diameter,
+labels, jack direction, inverse output backing and jack-to-control relationships.
 
-For HP widths where the project has an explicit published actual-width profile, `hp` can resolve the
-manufacturing width. Otherwise `width_mm` must be provided. The generator intentionally refuses to
-invent a production width from nominal `HP × 5.08 mm` alone.
+## A jack can belong to a control
 
-## Elements
+`connection.control` turns a visual line into a semantic relationship. Both input and output jacks can
+reference a potentiometer, encoder, button or switch.
 
-An element represents a physical panel interaction or opening. Current schema types include:
+Routing is presentation policy:
 
-- mounting hole,
-- potentiometer,
-- encoder,
-- jack,
-- LED,
-- button,
-- switch,
-- generic hole.
+- `bezier` for organic cubic curves,
+- `rounded` for orthogonal routes with rounded corners,
+- `wurly` for a sinusoidal thread-like route.
 
-The element center is mechanical. Additional visual semantics can describe knob/cap diameter, labels,
-jack direction, output backing, and future scales.
+Stroke policy is independent: `solid`, `dashed`, or `dotted`, with configurable thickness. The same
+connection is reused by PCB and vector renderers rather than redrawn separately.
 
-## Input and output jacks
+## Inputs and outputs are different semantics
 
-`jack` elements must declare `direction: input` or `direction: output`.
+Jacks declare `direction: input` or `direction: output`. Outputs may request a true negative backing.
+On a white-silk/black-mask board, label glyphs are subtracted from the white backing so black solder
+mask is physically visible through the text.
 
-Outputs can opt into a negative backing treatment. The backing is real geometry: the jack opening and
-text glyphs are subtracted from a filled region. On a white-silkscreen/black-mask PCB this exposes the
-black solder mask through the label rather than drawing black ink that does not exist in PCB silk.
+## Semantic artwork is mapped by variants
 
-## Artwork semantics and manufacturing variants
+`primary` and `accent` are design roles, not fixed PCB layers. A variant may map accent to white
+silkscreen, exposed ENIG-finished copper or a vector artwork layer. This is what allows one panel model
+to drive different manufacturing processes.
 
-Panel intent and manufacturing realization are separate concepts. The same visual identity can map to:
+## Typography is production data
 
-- white silkscreen on a standard PCB,
-- exposed ENIG-finished copper on an ENIG PCB,
-- a vector print layer for vinyl,
-- a print/engraving artwork layer for metal.
+Fonts are registered centrally. PDF and glyph-outline operations reject silent fallback. KiCad output
+records the intended TrueType face. For reproducibility, a host project may point to an exact legally
+redistributable local font file.
 
-That mapping belongs in variant definitions rather than duplicating the panel geometry.
+## Generated KiCad projects are reviewable artifacts
 
-## Typography is part of the production contract
+Each PCB output is a fresh `.kicad_pro` + `.kicad_pcb` pair that can be opened directly. A provenance
+block outside the board on `Cmts.User` records generator, timestamp, source and generated-design license.
 
-A font is registered once and selected by `style.font_id`. The generator refuses silent PDF font
-substitution. Negative text geometry also uses the resolved font file, ensuring that printed previews
-and subtracted PCB glyphs originate from the same typeface.
+## Manufacturing is a second explicit phase
 
-For KiCad output, the requested font must be available in the KiCad environment as well.
+Panelgen first generates reviewable KiCad source. `kicad-cli` then performs DRC and writes Gerber/drill
+data. Manufacturing output is packaged as timestamped ZIPs rather than left as loose files.
 
-## Generated output is disposable
+## Generated output is disposable; reviewed packages are traceable
 
-Generated files should normally be ignored in normal development branches and recreated in CI.
-Published releases may attach verified manufacturing ZIPs as release assets later, once the project
-has an actual release process.
+Normal development should regenerate `build/`. A hardware release can retain reviewed timestamped ZIPs
+and checksums as immutable release artifacts tied to the host commit, submodule commit and YAML source.
+
+<p align="center">
+  From Munich with 🖤
+</p>

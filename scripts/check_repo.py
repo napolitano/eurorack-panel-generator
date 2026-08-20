@@ -14,14 +14,19 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 LINK_RE = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+MANDATORY_FOOTER = '<p align="center">\n  From Munich with 🖤\n</p>'
 
 
 def fail(message: str) -> None:
+    """Print one repository-contract error and terminate."""
+
     print(f"ERROR: {message}", file=sys.stderr)
     raise SystemExit(1)
 
 
 def check_unreleased_version() -> None:
+    """Prevent the pre-alpha repository from accidentally claiming a release."""
+
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     init = (ROOT / "src/eurorack_panelgen/__init__.py").read_text(encoding="utf-8")
     if 'version = "0.1.0.dev0"' not in pyproject:
@@ -35,26 +40,65 @@ def check_unreleased_version() -> None:
         fail("CHANGELOG must not claim a released version before 0.1.0 is published")
 
 
-def check_schema_example() -> None:
-    schema_path = ROOT / "schema/eurorack-panel-v1.schema.json"
+def validate_yaml_against_schema(yaml_path: Path, schema_path: Path) -> None:
+    """Validate one YAML document against one checked-in JSON Schema."""
+
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
-    data = yaml.safe_load((ROOT / "examples/drift/panel.yaml").read_text(encoding="utf-8"))
+    data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema).iter_errors(data), key=lambda error: list(error.path))
     if errors:
-        fail("Drift panel does not satisfy JSON Schema: " + "; ".join(error.message for error in errors))
+        fail(
+            f"{yaml_path.relative_to(ROOT)} does not satisfy {schema_path.name}: "
+            + "; ".join(error.message for error in errors)
+        )
 
 
-def check_local_markdown_links() -> None:
-    markdown_files = [
+def check_yaml_examples() -> None:
+    """Validate every checked-in Drift YAML input against its machine-readable schema."""
+
+    validate_yaml_against_schema(
+        ROOT / "examples/drift/panel.yaml", ROOT / "schema/eurorack-panel-v1.schema.json"
+    )
+    validate_yaml_against_schema(
+        ROOT / "examples/drift/algorithms.yaml",
+        ROOT / "schema/eurorack-panel-algorithms-v1.schema.json",
+    )
+    variant_schema = ROOT / "schema/eurorack-panel-variant-v1.schema.json"
+    for variant_path in sorted((ROOT / "examples/drift/variants").glob("*.yaml")):
+        validate_yaml_against_schema(variant_path, variant_schema)
+
+
+def documentation_files() -> list[Path]:
+    """Return checked-in Markdown artifacts that must carry repository branding."""
+
+    files = [
         ROOT / "README.md",
+        ROOT / "CHANGELOG.md",
         ROOT / "CONTRIBUTING.md",
         ROOT / "CODE_OF_CONDUCT.md",
         ROOT / "SECURITY.md",
         ROOT / "SUPPORT.md",
         ROOT / "GOVERNANCE.md",
-        ROOT / ".github/PULL_REQUEST_TEMPLATE.md",
-    ] + sorted(DOCS.glob("*.md"))
+        ROOT / "integration/README.md",
+    ]
+    files.extend(sorted(DOCS.rglob("*.md")))
+    return files
+
+
+def check_documentation_footers() -> None:
+    """Require the centered black-heart Munich footer on every documentation artifact."""
+
+    for source in documentation_files():
+        text = source.read_text(encoding="utf-8").rstrip()
+        if not text.endswith(MANDATORY_FOOTER):
+            fail(f"{source.relative_to(ROOT)}: missing mandatory centered black-heart footer")
+
+
+def check_local_markdown_links() -> None:
+    """Reject broken or repository-escaping local Markdown links."""
+
+    markdown_files = documentation_files() + [ROOT / ".github/PULL_REQUEST_TEMPLATE.md"]
     for source in markdown_files:
         text = source.read_text(encoding="utf-8")
         for match in LINK_RE.finditer(text):
@@ -72,6 +116,8 @@ def check_local_markdown_links() -> None:
 
 
 def check_required_repository_files() -> None:
+    """Require the files that define the repository's quality/documentation contract."""
+
     required = [
         "README.md",
         "CHANGELOG.md",
@@ -82,6 +128,14 @@ def check_required_repository_files() -> None:
         "SECURITY.md",
         "SUPPORT.md",
         "GOVERNANCE.md",
+        "Doxyfile",
+        "integration/README.md",
+        "schema/eurorack-panel-v1.schema.json",
+        "schema/eurorack-panel-algorithms-v1.schema.json",
+        "schema/eurorack-panel-variant-v1.schema.json",
+        "scripts/check_source_docs.py",
+        "scripts/postprocess_doxygen.py",
+        "docs/source-reference.md",
         ".editorconfig",
         ".github/CODEOWNERS",
         ".github/ISSUE_TEMPLATE/bug_report.yml",
@@ -100,10 +154,13 @@ def check_required_repository_files() -> None:
 
 
 def main() -> None:
+    """Run all repository contract checks."""
+
     check_unreleased_version()
-    check_schema_example()
-    check_local_markdown_links()
+    check_yaml_examples()
     check_required_repository_files()
+    check_documentation_footers()
+    check_local_markdown_links()
     print("Repository contract checks passed.")
 
 

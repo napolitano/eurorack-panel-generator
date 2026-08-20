@@ -11,3 +11,7 @@ For usage problems:
 
 Use feature requests for proposed schema, renderer, element, or manufacturing capabilities. Do not use
 security issues for general support questions.
+
+<p align="center">
+  From Munich with 🖤
+</p>

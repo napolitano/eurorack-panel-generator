@@ -9,61 +9,88 @@ python -m ensurepip --upgrade
 python -m pip install --upgrade pip
 ```
 
-If `ensurepip` is missing as well, repair or reinstall the Python distribution with pip support.
+If `ensurepip` is missing too, repair/reinstall the Python distribution with pip support.
 
 ## `not a valid editable requirement`
 
-The argument to `pip install -e` must point to the directory that contains `pyproject.toml`.
+`pip install -e` must point to the directory containing `pyproject.toml`.
 
 ```powershell
 Test-Path .\tools\eurorack-panel-generator\pyproject.toml
 ```
 
-For a submodule checkout, initialize it first:
+For a submodule checkout:
 
 ```bash
 git submodule update --init --recursive
 ```
 
+You can also avoid editable installation entirely and call the checked-in `panelgen.py` directly.
+
+## `output file already exists`
+
+This is intentional. Panelgen will not overwrite deterministic build outputs unless `--force` is
+explicit.
+
+```bash
+panelgen build ... --force
+```
+
+`--force` removes only paths listed in `.eurorack-panelgen-managed.json`; unrelated host files are not
+owned by the generator.
+
+For Gerber export, the same rule applies to the exact timestamped ZIP filename. Tree export preflights
+all ZIP destinations before any KiCad invocation.
+
 ## Font substitution or missing font
 
-The generator intentionally refuses silent PDF font substitution. Install the family requested by
-`style.font_id`, or configure a valid host-owned font file path.
+Install the family requested by `style.font_id`, or configure an exact legally usable font file.
 
-Check fontconfig on Linux:
+Linux example:
 
 ```bash
 fc-match 'Ubuntu:style=Medium'
 ```
 
-KiCad must see the same family when KiCad text is used in generated boards.
+The KiCad environment must also see the requested family for editable KiCad text.
 
 ## KiCad DRC fails on ENIG artwork
 
-Exposed-copper graphics are real copper. They must obey copper-to-edge and cutout clearances. Do not
-silence a DRC error merely because the copper is decorative.
+Exposed-copper decoration is still real copper. It must obey edge/cutout clearance. Do not waive a DRC
+violation merely because the copper is decorative.
 
 ## Overlay prints at the wrong size
 
-Use actual-size / 100% printing. Disable fit-to-page, shrink-to-fit, or printer-driver scaling. Verify a
-known panel dimension with a ruler or caliper before cutting material.
+Print at actual size / 100%. Disable fit-to-page and printer-driver scaling. Verify a known physical
+dimension before cutting or applying material.
 
-## The wiki workflow says `Repository not found`
+## Connection line looks wrong
 
-The wiki Git repository does not exist until the GitHub Wiki is enabled and a first page has been
-created once through GitHub. Initialize the wiki, then rerun the workflow.
+Check the jack's `connection` block:
 
-If the wiki already exists, verify `WIKI_PUSH_TOKEN` by cloning the `.wiki.git` repository with the same
-credential. A token that can write the source repository is not automatically proof that the wiki Git
-remote accepts it.
+- `path`: `bezier`, `rounded`, or `wurly`;
+- `style`: `solid`, `dashed`, or `dotted`;
+- `width_mm`;
+- path-specific Bézier handles, rounded `corner_radius_mm`, or wurly `amplitude_mm`/`waves`.
 
-## The build removed files from my output directory
+The line starts at the control center and ends at the jack center by definition.
 
-The tool should remove only paths listed in `.eurorack-panelgen-managed.json`. If an unmanaged file is
-removed, treat that as a bug and include the marker file plus a minimal directory layout in the report.
+## Wiki workflow says `Repository not found`
+
+GitHub's Wiki Git repository does not exist until Wiki is enabled and the first page has been created
+once in the GitHub UI. Initialize it, configure `WIKI_PUSH_TOKEN`, then rerun the workflow.
+
+## Doxygen fails CI
+
+Doxygen warnings are errors. Fix the reported source documentation rather than suppressing warnings.
+Public classes/functions/methods also have to pass `scripts/check_source_docs.py`.
 
 ## An HP width is rejected
 
-That is intentional when the current width profile has no explicit actual manufacturing width for the
-requested HP count. Add `panel.width_mm` rather than assuming nominal `HP × 5.08 mm` is the finished
-panel width.
+Panelgen only uses explicit adopted actual-width profiles. If the requested HP count is not in that
+profile table, set `panel.width_mm` from a trustworthy mechanical source instead of assuming nominal
+`HP × 5.08 mm` is the finished width.
+
+<p align="center">
+  From Munich with 🖤
+</p>

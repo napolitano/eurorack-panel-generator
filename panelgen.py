@@ -2,9 +2,9 @@
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parent
-SRC = ROOT / "src"
-sys.path.insert(0, str(SRC))
+REPOSITORY_ROOT = Path(__file__).resolve().parent
+SOURCE_ROOT = REPOSITORY_ROOT / "src"
+sys.path.insert(0, str(SOURCE_ROOT))
 
 from eurorack_panelgen.cli import main
 

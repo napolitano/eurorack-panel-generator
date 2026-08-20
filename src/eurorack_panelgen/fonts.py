@@ -1,10 +1,12 @@
+"""Font resolution shared by PDF, SVG, KiCad, and negative-glyph renderers."""
+
 from __future__ import annotations
 
+import hashlib
+import subprocess
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-import hashlib
-import subprocess
 
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -12,6 +14,8 @@ from reportlab.pdfbase.ttfonts import TTFont
 
 @dataclass(frozen=True)
 class FontSpec:
+    """Normalized font configuration selected by ``style.font_id``."""
+
     id: str
     family: str
     style: str
@@ -21,16 +25,18 @@ class FontSpec:
 
 
 def font_spec(panel) -> FontSpec:
+    """Resolve the panel's configured font registry entry without loading font bytes."""
+
     font_id = str(panel.style.get("font_id", "default"))
-    raw = panel.fonts[font_id]
-    family = str(raw.get("family") or raw.get("kicad_face"))
-    style = str(raw.get("style", "Regular"))
-    weight = int(raw.get("weight", 400))
-    kicad_face = str(raw.get("kicad_face", family))
-    file_value = raw.get("file")
-    font_file = None
-    if file_value:
-        font_file = Path(file_value)
+    raw_font = panel.fonts[font_id]
+    family = str(raw_font.get("family") or raw_font.get("kicad_face"))
+    style = str(raw_font.get("style", "Regular"))
+    weight = int(raw_font.get("weight", 400))
+    kicad_face = str(raw_font.get("kicad_face", family))
+    configured_file = raw_font.get("file")
+    font_file: Path | None = None
+    if configured_file:
+        font_file = Path(configured_file)
         if not font_file.is_absolute():
             font_file = panel.source_dir / font_file
         font_file = font_file.resolve()
@@ -38,8 +44,10 @@ def font_spec(panel) -> FontSpec:
 
 
 def _exact_fontconfig_match(family: str, style: str) -> Path:
+    """Ask fontconfig for an exact family match and reject silent substitution."""
+
     try:
-        result = subprocess.run(
+        process = subprocess.run(
             ["fc-match", "-f", "%{family}\n%{style}\n%{file}\n", f"{family}:style={style}"],
             check=True,
             capture_output=True,
@@ -49,41 +57,46 @@ def _exact_fontconfig_match(family: str, style: str) -> Path:
         raise RuntimeError(
             f"font {family!r} ({style}) cannot be resolved; install it or configure fonts.<id>.file"
         ) from exc
-    lines = result.stdout.splitlines()
-    if len(lines) < 3:
+
+    result_lines = process.stdout.splitlines()
+    if len(result_lines) < 3:
         raise RuntimeError(f"fontconfig returned no usable match for {family!r} ({style})")
-    matched_families = {name.strip().casefold() for name in lines[0].split(",")}
+    matched_families = {name.strip().casefold() for name in result_lines[0].split(",")}
     if family.casefold() not in matched_families:
         raise RuntimeError(
-            f"requested font {family!r} ({style}) is not installed; fontconfig would substitute {lines[0]!r}. "
-            "panelgen refuses silent font substitution"
+            f"requested font {family!r} ({style}) is not installed; fontconfig would substitute "
+            f"{result_lines[0]!r}. panelgen refuses silent font substitution"
         )
-    path = Path(lines[2]).resolve()
-    if not path.is_file():
-        raise RuntimeError(f"resolved font file does not exist: {path}")
-    return path
+    matched_path = Path(result_lines[2]).resolve()
+    if not matched_path.is_file():
+        raise RuntimeError(f"resolved font file does not exist: {matched_path}")
+    return matched_path
 
 
 @lru_cache(maxsize=64)
 def _register_reportlab_font(path_string: str) -> str:
-    path = Path(path_string)
-    digest = hashlib.sha256(str(path).encode("utf-8")).hexdigest()[:12]
-    name = f"PanelGen-{digest}"
-    if name not in pdfmetrics.getRegisteredFontNames():
-        pdfmetrics.registerFont(TTFont(name, str(path)))
-    return name
+    """Register one physical font file with ReportLab and return its stable local name."""
+
+    font_path = Path(path_string)
+    digest = hashlib.sha256(str(font_path).encode("utf-8")).hexdigest()[:12]
+    reportlab_name = f"PanelGen-{digest}"
+    if reportlab_name not in pdfmetrics.getRegisteredFontNames():
+        pdfmetrics.registerFont(TTFont(reportlab_name, str(font_path)))
+    return reportlab_name
 
 
 def resolve_font_file(panel) -> Path:
     """Resolve the exact configured font file and refuse silent substitution."""
+
     spec = font_spec(panel)
-    path = spec.file
-    if path is not None:
-        if not path.is_file():
-            raise RuntimeError(f"configured font file does not exist: {path}")
-        return path
+    if spec.file is not None:
+        if not spec.file.is_file():
+            raise RuntimeError(f"configured font file does not exist: {spec.file}")
+        return spec.file
     return _exact_fontconfig_match(spec.family, spec.style)
 
 
 def reportlab_font(panel) -> str:
+    """Return the registered ReportLab font name for the panel's configured font."""
+
     return _register_reportlab_font(str(resolve_font_file(panel)))

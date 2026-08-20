@@ -1,7 +1,10 @@
 # Git Submodule Integration
 
-`eurorack-panelgen` is designed to live inside an existing module repository while project-specific
-panel definitions remain owned by the host.
+`eurorack-panelgen` is designed to be pinned as a Git submodule while every module-specific panel
+configuration remains in the host repository.
+
+For the complete copy/paste-ready workflow, including CI and release discipline, read
+[`integration/README.md`](https://github.com/napolitano/eurorack-panel-generator/blob/main/integration/README.md). This page summarizes the architectural contract.
 
 ## Recommended layout
 
@@ -10,74 +13,72 @@ my-eurorack-module/
 ├── frontpanel/
 │   ├── panel.yaml
 │   ├── algorithms.yaml
-│   └── variants/
-│       ├── pcb-standard.yaml
-│       ├── pcb-enig.yaml
-│       ├── overlay.yaml
-│       └── metal.yaml
+│   ├── variants/
+│   └── fonts/                  # optional project-owned fonts
 ├── tools/
-│   └── eurorack-panel-generator/   # Git submodule
-└── build/
-    └── frontpanels/
+│   └── eurorack-panel-generator/
+└── build/frontpanels/
 ```
 
-## Add the submodule
+The host owns geometry, names, font choices, control relationships, licensing settings and manufacturing
+variants. The submodule owns generator implementation only.
+
+## Add and pin
 
 ```bash
-git submodule add \
-  https://github.com/napolitano/eurorack-panel-generator.git \
-  tools/eurorack-panel-generator
-
+git submodule add https://github.com/napolitano/eurorack-panel-generator.git tools/eurorack-panel-generator
 git submodule update --init --recursive
 ```
 
-Pinning happens naturally through the host repository's submodule commit pointer. Updating the tool is
-a reviewable source change rather than an implicit dependency update.
+The host repository records the exact submodule commit. Update that pointer deliberately after
+reviewing generator changes.
 
-## Install and run
+## Run without installing the generator
 
 ```bash
-python -m pip install -e ./tools/eurorack-panel-generator
+python ./tools/eurorack-panel-generator/panelgen.py validate \
+  --panel ./frontpanel/panel.yaml
+```
 
-panelgen build \
+Build output can go anywhere the host chooses:
+
+```bash
+python ./tools/eurorack-panel-generator/panelgen.py build \
   --panel ./frontpanel/panel.yaml \
   --algorithms ./frontpanel/algorithms.yaml \
   --variants ./frontpanel/variants \
   --output-dir ./build/frontpanels
 ```
 
-All supplied paths are resolved from the caller's working directory. The host definitions do not need
-to live inside the submodule.
+A pre-existing target file is an error. Add `--force` only for an intentional regeneration; panelgen
+then replaces only paths recorded in its managed-output marker.
 
-## Safe output ownership
+## Manufacturing export
 
-`--output-dir` is required. The generator does not recursively delete it. Instead it writes:
+With KiCad available:
 
-```text
-<output-dir>/.eurorack-panelgen-managed.json
+```bash
+python ./tools/eurorack-panel-generator/panelgen.py export-gerbers \
+  --root ./build/frontpanels
 ```
 
-A rebuild removes only generator-owned paths recorded by the previous build. Unmanaged files in the
-same output root remain untouched.
-
-Paths declared by variants are also containment-checked so `../` or absolute paths cannot escape the
-selected output directory.
-
-## Fonts
-
-A host project owns its font policy. Install the configured family in both the Python environment and
-the KiCad export environment, or reference a host-owned font file where supported by the renderer.
-The generator repository deliberately does not distribute third-party font binaries.
+The resulting ZIPs are timestamped, include timestamped Gerber/drill members and are ready for final
+review/upload. They should normally be release/CI artifacts rather than source-controlled files.
 
 ## CI checkout
 
-GitHub Actions must fetch submodules explicitly:
+GitHub Actions must fetch the submodule:
 
 ```yaml
 - uses: actions/checkout@v7
   with:
     submodules: true
+    persist-credentials: false
 ```
 
-Then install the checked-out tool from the local path. See [CI Integration](ci-integration.md) for a
-complete host example.
+Pin the submodule commit in the host repository rather than following a moving branch in manufacturing
+CI.
+
+<p align="center">
+  From Munich with 🖤
+</p>

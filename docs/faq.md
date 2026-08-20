@@ -2,46 +2,72 @@
 
 ## Is KiCad required to generate a panel?
 
-No. The Python generator creates fresh KiCad project and board source files. KiCad is required for the
-production DRC/Gerber/drill stage.
+No. Python generates fresh KiCad project/board source plus vector/metal outputs. KiCad is required for
+the production DRC/Gerber/drill stage.
 
-## Does the generator modify an existing KiCad PCB?
+## Does panelgen modify an existing KiCad PCB?
 
-No. The normal workflow is YAML → new KiCad project. Existing board import is a future concept, not a
-current dependency.
+No. The normal workflow is YAML → new `.kicad_pro` + `.kicad_pcb`. Existing-board import is not part of
+the current implementation.
 
-## Why not keep one KiCad master and replace text variables?
+## Can I open the generated project directly in KiCad?
 
-Because the intended scope includes manufacturing-specific layer mapping, generated graphics, future
-element semantics, and outputs that are not KiCad files. A semantic YAML model prevents multiple CAD
-masters from becoming independent sources of truth.
+Yes. PCB variants generate a matching project and board basename. Open the `.kicad_pro` file normally.
+No original/template board is required.
+
+## Why does a second build fail?
+
+By design. Existing deterministic output filenames are treated as a collision. This prevents accidental
+replacement of reviewed artifacts. Use `--force` only for an intentional regeneration; even then,
+panelgen removes only paths recorded as panelgen-managed.
 
 ## Why is `--output-dir` required?
 
-A reusable submodule should never guess where a host project wants generated files. Making the path
-explicit also lets the tool enforce safe ownership rather than recursively deleting a default folder.
+A reusable submodule should not guess where a host repository wants artifacts. The explicit directory
+also lets panelgen enforce contained path ownership.
 
 ## Why does the tool fail when a font is unavailable?
 
-Typography affects dimensions and negative artwork geometry. Silent substitution can change both
-appearance and manufacturing output, so failure is safer than an invisible fallback.
+Typography affects text dimensions and negative glyph geometry. Silent substitution can alter
+manufacturing output, so failure is safer than a visually plausible fallback.
+
+## Can an input or output jack be linked visually to a control?
+
+Yes. Add `connection.control` to the jack. Path types are `bezier`, `rounded`, and `wurly`; line styles
+are `solid`, `dashed`, and `dotted`. Both input and output jacks can reference controls.
 
 ## Does ENIG automatically make all artwork gold?
 
-No. Only artwork routed to exposed copper with a solder-mask opening receives the board finish. White
-silkscreen and exposed-copper artwork can coexist in one ENIG front-panel design.
+No. Only artwork mapped to exposed copper and accompanied by the intended solder-mask opening receives
+the selected board surface finish. Silkscreen and ENIG accents can coexist.
 
-## Is the project open source?
+## Are Gerbers left as loose files?
 
-The source is public, but the project uses the PolyForm Noncommercial License 1.0.0. That license is
-source-available and noncommercial; it is not an OSI-approved open-source license.
+No. `panelgen export-gerbers` runs KiCad and packages each board's Gerber/drill output into a
+timestamped ZIP. Member filenames carry the same timestamp.
+
+## Is the generator open source?
+
+Its source is public, but it is licensed under PolyForm Noncommercial 1.0.0. That is a source-available
+noncommercial license, not an OSI-approved open-source license.
+
+## Can I use the generator commercially?
+
+Not under the public PolyForm Noncommercial license. Any separate permission would have to come from
+the generator's rights holder.
+
+## Do generated KiCad files have the same PolyForm license?
+
+No. The current generated-file policy is separate: CC BY-NC 4.0, optionally with a narrow additional
+permission for manufacturing only at a vendor's minimum order quantity a configured number of times per
+calendar year, including transfer/sale of surplus physical units from those permitted batches. See
+`LICENSE-GENERATED.md` in each generated PCB variant.
 
 ## Is there a stable release?
 
-No. The repository is still unreleased. `0.1.0.dev0` is a development version and the schema/CLI may
+No. The repository remains unreleased. `0.1.0.dev0` is a development version and its CLI/schema may
 change before the first release.
 
-## Can I use it commercially?
-
-Not under the public PolyForm Noncommercial license. The repository does not grant downstream
-commercial use rights.
+<p align="center">
+  From Munich with 🖤
+</p>

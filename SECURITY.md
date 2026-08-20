@@ -28,3 +28,7 @@ Security-relevant areas include generated-path containment, destructive file han
 supply chain, unsafe parsing, command execution, and GitHub Actions credentials.
 
 Manufacturing accuracy defects are important bugs but are not automatically security vulnerabilities.
+
+<p align="center">
+  From Munich with 🖤
+</p>

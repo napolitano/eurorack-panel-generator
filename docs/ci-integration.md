@@ -1,7 +1,7 @@
 # CI Integration
 
-The intended production model is: validate source YAML, generate panels, run KiCad DRC/export, then
-publish the resulting files as ephemeral CI artifacts until a release process is established.
+The intended automation sequence is source validation → tests → panel generation → KiCad DRC/export →
+timestamped manufacturing ZIP artifact.
 
 ## Host-repository example
 
@@ -12,42 +12,42 @@ on:
   pull_request:
   push:
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   frontpanels:
+    timeout-minutes: 30
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: true
+          persist-credentials: false
 
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: tools/eurorack-panel-generator/pyproject.toml
 
-      - name: Install configured font
+      - name: Install panel font and generator
         run: |
           sudo apt-get update
           sudo apt-get install -y fonts-ubuntu-classic
+          python -m pip install -e ./tools/eurorack-panel-generator
 
-      - name: Install generator
-        run: python -m pip install -e ./tools/eurorack-panel-generator
-
-      - name: Validate and generate
+      - name: Generate
         run: |
-          panelgen validate --panel ./frontpanel/panel.yaml
+          panelgen validate --panel frontpanel/panel.yaml
           panelgen build \
-            --panel ./frontpanel/panel.yaml \
-            --algorithms ./frontpanel/algorithms.yaml \
-            --variants ./frontpanel/variants \
+            --panel frontpanel/panel.yaml \
+            --algorithms frontpanel/algorithms.yaml \
+            --variants frontpanel/variants \
             --output-dir "$GITHUB_WORKSPACE/build/frontpanels"
 
-      - name: KiCad DRC and manufacturing export
+      - name: KiCad DRC and Gerber ZIP export
         run: |
           FONT_FILE="$(fc-match -f '%{file}' 'Ubuntu:style=Medium')"
           FONT_DIR="$(dirname "$FONT_FILE")"
@@ -67,23 +67,44 @@ jobs:
           if-no-files-found: error
 ```
 
-## Pinning
+The helper script resolves the generator repository relative to itself and invokes its checked-in
+`panelgen.py`, so the KiCad container does not depend on Python packages installed only on the host.
 
-For a host repository, the preferred generator pin is the Git submodule commit itself. For external
-GitHub Actions, Dependabot is configured in this repository to surface new action versions for review.
+## Reproducible timestamps
 
-## Branch protection
+CI can set `SOURCE_DATE_EPOCH` to a source revision timestamp. Both generated provenance and Gerber ZIP
+names then use the same reproducible UTC basis.
 
-For this repository, configure the default branch to require the aggregate `CI / Gate` status before
-merge. CodeQL can be required separately if your repository settings expose its analysis status as a
-required check.
+## Artifact policy
 
-## Generated files
+Do not commit normal `build/` output. CI artifacts keep reviewable generated projects and manufacturing
+ZIPs available without turning source history into a binary artifact store. Release workflows can later
+attach reviewed ZIPs plus checksums.
 
-Do not commit `build/` during normal development. CI artifacts make reviews reproducible without
-polluting source history with regenerated binary/vector outputs.
+## Generator repository CI
+
+This repository itself gates:
+
+- compilation;
+- Ruff static checks;
+- source-docstring contract;
+- repository/docs/YAML schema contract;
+- Doxygen generation and footer injection;
+- ShellCheck;
+- Python 3.11–3.14 tests;
+- branch coverage;
+- package build/Twine validation;
+- wheel smoke test;
+- complete Drift matrix generation;
+- KiCad 10 DRC;
+- timestamped Gerber/drill ZIP contract;
+- CodeQL.
 
 ## Wiki synchronization
 
-The wiki has a separate workflow and credential because GitHub Wiki content lives in a separate Git
-repository. See [Development](development.md#documentation-and-wiki) for maintainer setup.
+The Wiki sync is separate because GitHub Wikis are separate Git repositories. `docs/` remains canonical;
+the workflow builds managed pages and pushes them using the dedicated `WIKI_PUSH_TOKEN`.
+
+<p align="center">
+  From Munich with 🖤
+</p>

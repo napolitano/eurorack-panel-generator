@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/napolitano/eurorack-panel-generator/main/schema/eurorack-panel-algorithms-v1.schema.json",
+  "title": "Eurorack Panel Generator algorithm matrix v1",
+  "type": "object",
+  "required": ["schema", "banks"],
+  "properties": {
+    "schema": {"const": "eurorack-panel-algorithms/v1"},
+    "banks": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"type": "string", "minLength": 1},
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {"type": "string", "minLength": 1}
+      }
+    }
+  },
+  "additionalProperties": false
+}

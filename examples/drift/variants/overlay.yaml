@@ -2,4 +2,3 @@ id: overlay
 kind: overlay
 output_dir: overlay
 outputs: [print_svg, print_pdf, cut_svg]
-scale: "1.0000"

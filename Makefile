@@ -1,4 +1,4 @@
-.PHONY: validate lint repo-check test coverage build export package wiki clean
+.PHONY: validate lint repo-check source-docs test coverage build export package wiki docs clean
 
 OUTPUT_DIR ?= build/drift-frontpanels
 EXAMPLE := examples/drift
@@ -7,8 +7,9 @@ validate:
 	PYTHONPATH=src python -m eurorack_panelgen.cli validate --panel $(EXAMPLE)/panel.yaml
 
 lint:
-	ruff check --select E9,F63,F7,F82 .
-	python -m compileall -q src scripts
+	python -m compileall -q src scripts panelgen.py
+	ruff check src tests scripts panelgen.py
+	python scripts/check_source_docs.py
 
 repo-check:
 	python scripts/check_repo.py
@@ -35,6 +36,10 @@ package:
 
 wiki:
 	python scripts/build_wiki.py --output .wiki-build
+
+docs:
+	doxygen Doxyfile
+	python scripts/postprocess_doxygen.py build/doxygen/html
 
 clean:
 	rm -rf build dist .wiki-build .coverage coverage.xml htmlcov

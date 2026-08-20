@@ -1,45 +1,66 @@
 # Engineering References
 
-This page records external specifications and tool documentation that influence generated geometry or
-the manufacturing pipeline. Keeping provenance explicit makes dimensional constants reviewable rather
-than accidental.
+This page records external specifications and documentation that influence geometry, output format or
+licensing decisions. References are provenance for design decisions, not a substitute for reviewing the
+current upstream specification before manufacturing.
 
 ## Eurorack mechanical dimensions
 
-The current 3U profile is based on Doepfer's A-100 mechanical documentation:
+The current 3U profile adopts values from Doepfer's A-100 mechanical documentation:
 
-- A-100 technical information: <https://doepfer.de/pdf/Info_A100_english.pdf>
+- <https://doepfer.de/pdf/Info_A100_english.pdf>
 
-Doepfer documents a final front-panel height of 128.5 mm, 1 HP as a nominal 5.08 mm pitch, and actual
-panel widths slightly below the nominal multiples to provide assembly clearance. The generator stores
-only published actual widths it has intentionally adopted; unknown HP widths require an explicit
-`panel.width_mm` instead of extrapolation.
+The source documents 128.5 mm panel height, nominal 1 HP = 5.08 mm rack pitch, and actual panel widths
+slightly below nominal multiples for assembly clearance. Panelgen stores only explicitly adopted actual
+widths; other HP counts require `panel.width_mm`.
 
-These values are profile inputs, not a guarantee that every third-party case, rail, threaded strip, or
-sliding-nut system has identical practical tolerance.
+## KiCad file and CLI behavior
 
-## KiCad manufacturing CLI
+- KiCad 10 CLI: <https://docs.kicad.org/10.0/en/cli/cli.html>
+- KiCad S-expression format: <https://dev-docs.kicad.org/en/file-formats/sexpr-intro/>
 
-PCB verification/export uses KiCad's command-line interface rather than a custom Gerber writer:
+KiCad documents the canonical `Cmts.User` user-comments layer and text justification capabilities. The
+manufacturing pipeline delegates DRC, Gerber and Excellon generation to `kicad-cli` rather than writing
+those formats independently.
 
-- KiCad 10 CLI documentation: <https://docs.kicad.org/10.0/en/cli/cli.html>
+## Generator software license
 
-The repository integration build uses KiCad for DRC and for Gerber/Excellon output after Python has
-generated the `.kicad_pcb` and `.kicad_pro` source files.
+The repository carries the unmodified PolyForm Noncommercial License 1.0.0 plus its Required Notice:
 
-## License
+- <https://polyformproject.org/licenses/noncommercial/1.0.0>
 
-The repository carries the unmodified PolyForm Noncommercial License 1.0.0 text plus the project's
-Required Notice:
+`LICENSE.md` and `NOTICE` are authoritative for the generator software.
 
-- PolyForm Noncommercial 1.0.0: <https://polyformproject.org/licenses/noncommercial/1.0.0>
+## Generated panel-design license
 
-The public license allows use, modification, and distribution only within its noncommercial-purpose
-terms. `LICENSE.md` and `NOTICE` in this repository are authoritative for this project.
+Generated KiCad design files currently support CC BY-NC 4.0:
+
+- <https://creativecommons.org/licenses/by-nc/4.0/>
+- Creative Commons licensing considerations: <https://creativecommons.org/share-your-work/licensing-considerations/version4/>
+
+Creative Commons explicitly describes the possibility of granting permissions above those supplied by
+the standard license. Panelgen therefore leaves the CC BY-NC 4.0 text intact and expresses the optional
+MOQ policy as a separate additional permission in `LICENSE-GENERATED.md` and the KiCad provenance
+comment.
+
+This repository mechanism is not legal advice. A project author must have the rights required to grant
+both the base license and additional permission.
+
+## Doxygen
+
+- Source documentation: <https://www.doxygen.nl/manual/docblocks.html>
+- Output customization: <https://www.doxygen.nl/manual/customize.html>
+
+Doxygen supports Python documentation extraction. The repository uses Python docstrings as canonical
+source documentation and post-processes generated HTML to add repository branding without replacing
+Doxygen's version-dependent default HTML footer template.
 
 ## Font inputs
 
 Fonts are production inputs because glyph outlines affect negative artwork and typography geometry.
-The project therefore references fonts by configuration and does not redistribute third-party font
-files. A host project is responsible for ensuring that its selected font license permits the intended
-use and that the same font is available to every relevant renderer/tool environment.
+This repository does not redistribute third-party font binaries. A host project is responsible for the
+license and reproducibility of any selected font.
+
+<p align="center">
+  From Munich with 🖤
+</p>

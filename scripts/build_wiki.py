@@ -21,6 +21,7 @@ PAGES = {
     "ci-integration.md": "CI-Integration.md",
     "architecture.md": "Architecture.md",
     "development.md": "Development.md",
+    "source-reference.md": "Source-Code-Reference.md",
     "troubleshooting.md": "Troubleshooting.md",
     "faq.md": "FAQ.md",
     "references.md": "Engineering-References.md",
@@ -70,12 +71,14 @@ def build(output: Path) -> None:
     sidebar.append("")
     sidebar.append("---")
     sidebar.append("[Source repository](https://github.com/napolitano/eurorack-panel-generator)")
+    sidebar.extend(["", '<p align="center">', "  From Munich with 🖤", "</p>"])
     (output / "_Sidebar.md").write_text("\n".join(sidebar) + "\n", encoding="utf-8")
     generated.append("_Sidebar.md")
 
     footer = (
         "Generated from [`docs/`](https://github.com/napolitano/eurorack-panel-generator/tree/main/docs). "
-        "Repository documentation is canonical.\n"
+        "Repository documentation is canonical.\n\n"
+        '<p align="center">\n  From Munich with 🖤\n</p>\n'
     )
     (output / "_Footer.md").write_text(footer, encoding="utf-8")
     generated.append("_Footer.md")

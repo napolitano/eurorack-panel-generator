@@ -90,3 +90,7 @@ from `docs/`.
 
 Do not create a GitHub Release or stable tag yet. The project remains `0.1.0.dev0` and all changes stay
 under `[Unreleased]` until a deliberate release-readiness review is completed.
+
+<p align="center">
+  From Munich with 🖤
+</p>

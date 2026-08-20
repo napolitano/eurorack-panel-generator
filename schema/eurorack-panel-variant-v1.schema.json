@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/napolitano/eurorack-panel-generator/main/schema/eurorack-panel-variant-v1.schema.json",
+  "title": "Eurorack Panel Generator variant v1",
+  "oneOf": [
+    {"$ref": "#/$defs/pcb"},
+    {"$ref": "#/$defs/overlay"},
+    {"$ref": "#/$defs/metal"}
+  ],
+  "$defs": {
+    "baseProperties": {
+      "id": {"type": "string", "minLength": 1},
+      "output_dir": {"type": "string", "minLength": 1}
+    },
+    "pcb": {
+      "type": "object",
+      "required": ["id", "kind", "artwork"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"const": "pcb"},
+        "output_dir": {"type": "string", "minLength": 1},
+        "artwork": {
+          "type": "object",
+          "required": ["primary", "accent"],
+          "properties": {
+            "primary": {"type": "string", "minLength": 1},
+            "accent": {"type": "string", "minLength": 1},
+            "accent_mask_opening": {"type": "string", "minLength": 1}
+          },
+          "additionalProperties": false
+        },
+        "fabrication": {
+          "type": "object",
+          "properties": {
+            "soldermask": {"type": "string"},
+            "silkscreen": {"type": "string"},
+            "surface_finish": {"type": "string"}
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "overlay": {
+      "type": "object",
+      "required": ["id", "kind", "outputs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"const": "overlay"},
+        "output_dir": {"type": "string", "minLength": 1},
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["print_svg", "print_pdf", "cut_svg"]}
+        }
+      },
+      "additionalProperties": false
+    },
+    "metal": {
+      "type": "object",
+      "required": ["id", "kind", "outputs"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "kind": {"const": "metal"},
+        "output_dir": {"type": "string", "minLength": 1},
+        "outputs": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"enum": ["machining_dxf", "artwork_svg"]}
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

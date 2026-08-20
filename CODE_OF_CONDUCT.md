@@ -26,3 +26,7 @@ mechanisms rather than posting personal or sensitive details in an issue.
 
 This policy applies to issues, pull requests, discussions, wiki collaboration, and other spaces managed
 for this project.
+
+<p align="center">
+  From Munich with 🖤
+</p>

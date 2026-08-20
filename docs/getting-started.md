@@ -1,89 +1,241 @@
 # Getting Started
 
-## Prerequisites
+This guide goes from a fresh source checkout to a generated, directly openable KiCad front-panel
+project and then to timestamped Gerber/drill ZIP packages.
 
-You need:
+The project is currently **unreleased / pre-alpha**. Review generated manufacturing files before
+ordering hardware.
+
+## 1. Requirements
+
+For YAML validation and vector/KiCad source generation:
 
 - Python 3.11 or newer,
-- `pip`,
-- the fonts referenced by the panel YAML,
-- KiCad 10.x only for DRC, Gerber, and drill export.
+- the runtime Python dependencies from `pyproject.toml`,
+- every font referenced by your panel definition.
 
-The generator can create KiCad source files without KiCad being installed. KiCad becomes authoritative
-when the generated boards are checked and exported for PCB manufacturing.
+For PCB manufacturing export:
 
-## Clone and install
+- KiCad 10.x with `kicad-cli` available on `PATH`.
+
+The Drift example expects Ubuntu Medium. On Ubuntu CI hosts the repository installs
+`fonts-ubuntu-classic` explicitly.
+
+## 2. Run directly from source
+
+Editable installation is convenient but not required. From the generator repository root:
 
 ```bash
-git clone https://github.com/napolitano/eurorack-panel-generator.git
-cd eurorack-panel-generator
+python -m pip install PyYAML reportlab ezdxf svgwrite fonttools shapely
+python panelgen.py --version
+```
+
+`panelgen.py` adds the local `src/` directory to Python's import path, so source edits take effect on
+the next invocation.
+
+For development/testing dependencies instead:
+
+```bash
 python -m pip install -e ".[dev]"
 ```
 
-If `python -m pip` is unavailable on a normal CPython installation, bootstrap it with:
+## 3. Inspect the input model
 
-```bash
-python -m ensurepip --upgrade
+A normal project keeps generator inputs outside the generator itself:
+
+```text
+my-module/
+├── frontpanel/
+│   ├── panel.yaml
+│   ├── algorithms.yaml
+│   ├── variants/
+│   │   ├── pcb-standard.yaml
+│   │   ├── pcb-enig.yaml
+│   │   ├── overlay.yaml
+│   │   └── metal.yaml
+│   └── fonts/                  # optional project-owned font files
+├── tools/
+│   └── eurorack-panel-generator/
+└── build/
 ```
 
-## Validate the Drift example
+`panel.yaml` is the mechanical/visual source of truth. `algorithms.yaml` supplies the text matrix.
+Each file in `variants/` maps semantic artwork to a manufacturing/output policy.
+
+Read the [YAML Reference](yaml-reference.md) before creating a production definition.
+
+## 4. Validate the panel
+
+From a generator checkout:
 
 ```bash
-panelgen validate --panel examples/drift/panel.yaml
+python panelgen.py validate --panel examples/drift/panel.yaml
 ```
 
-A successful validation prints the resolved panel dimensions.
-
-## Build every Drift output
+Installed CLI equivalent:
 
 ```bash
-panelgen build \
+panelgen validate --panel frontpanel/panel.yaml
+```
+
+Validation checks the panel format, actual dimensions, font registry, mechanical containment and
+collisions, jack semantics, output backing, connection references and generated-file licensing
+settings.
+
+## 5. Generate the Drift example
+
+```bash
+python panelgen.py build \
   --panel examples/drift/panel.yaml \
   --algorithms examples/drift/algorithms.yaml \
   --variants examples/drift/variants \
   --output-dir build/drift-frontpanels
 ```
 
-The Drift example currently defines 28 algorithms and four dynamically discovered output variants.
-The resulting tree is organized by bank and algorithm.
+The current example produces seven banks × four algorithms and dynamically applies every variant file.
+
+A PCB result contains a matching pair:
 
 ```text
-build/drift-frontpanels/
-├── manifest.json
-├── .eurorack-panelgen-managed.json
-├── classic/
-│   └── perlin/
-│       ├── pcb/
-│       │   ├── standard/
-│       │   └── enig/
-│       ├── overlay/
-│       └── metal/
-└── ...
+.../pcb/standard/
+├── drift-classic-perlin-pcb-standard.kicad_pro
+├── drift-classic-perlin-pcb-standard.kicad_pcb
+├── fabrication.json
+└── LICENSE-GENERATED.md
 ```
 
-## Run directly from source
+Open the `.kicad_pro` file directly in KiCad. No original/template KiCad project is required.
 
-For development you do not need an editable package installation. `panelgen.py` prepends `src/` and
-runs the package directly:
+## 6. Understand overwrite safety
+
+Panelgen does not overwrite planned outputs by default.
+
+Running the same build again into the same directory returns an error such as:
+
+```text
+output file already exists: ...; rerun with --force to replace panelgen-managed outputs
+```
+
+To intentionally rebuild:
 
 ```bash
-python panelgen.py validate --panel examples/drift/panel.yaml
+python panelgen.py build \
+  --panel examples/drift/panel.yaml \
+  --algorithms examples/drift/algorithms.yaml \
+  --variants examples/drift/variants \
+  --output-dir build/drift-frontpanels \
+  --force
 ```
 
-Python runtime dependencies must still be installed.
+`--force` does **not** grant permission to erase the whole output directory. Panelgen stores
+`.eurorack-panelgen-managed.json` and removes only paths it previously recorded as its own outputs.
+Unmanaged host files are preserved.
 
-## Export Gerbers and drill files
+## 7. Inspect generated KiCad provenance
 
-If `kicad-cli` is available:
+Each generated board contains a `Cmts.User` (`User.Comments`) block outside the physical panel. It
+starts 5 mm to the right of the panel edge and is top-aligned. It records:
+
+- generator name and development version,
+- UTC generation timestamp,
+- source `panel.yaml` path,
+- generated-design license,
+- MOQ additional permission when enabled.
+
+These comments are outside `Edge.Cuts`; they are project documentation, not panel artwork.
+
+## 8. Export manufacturing files
+
+With KiCad 10.x installed:
+
+```bash
+python panelgen.py export-gerbers --root build/drift-frontpanels
+```
+
+or:
 
 ```bash
 ./scripts/export_kicad.sh build/drift-frontpanels
 ```
 
-The script finds generated `.kicad_pcb` files, runs KiCad DRC, then exports Gerber and Excellon files
-into a `gerbers/` directory next to each board.
+For every generated board, panelgen asks KiCad to:
 
-## Next steps
+1. run PCB DRC with violations treated as failure,
+2. export the configured Gerber layer set,
+3. export Excellon drill data and a PDF drill map,
+4. package the results into a ZIP.
 
-Read [Core Concepts](concepts.md) before creating a new panel. Then use the Drift files in
-`examples/drift/` as a concrete reference for [YAML](yaml-reference.md) and [variants](variants.md).
+The package and every manufacturing member use one UTC timestamp, for example:
+
+```text
+drift-classic-perlin-pcb-standard-gerbers-20260821T011700Z.zip
+```
+
+The ZIP contains names such as:
+
+```text
+drift-classic-perlin-pcb-standard-20260821T011700Z-F_Cu.gtl
+...
+drift-classic-perlin-pcb-standard-20260821T011700Z.drl
+```
+
+No loose Gerber directory is retained by the exporter.
+
+If the same timestamped ZIP already exists, the entire tree export is rejected before KiCad begins.
+Use `--force` only when replacing that exact manufacturing package is intentional.
+
+For reproducible automation, set `SOURCE_DATE_EPOCH`; panelgen uses it for generation and manufacturing
+timestamps.
+
+## 9. Build your own project
+
+Start by copying the YAML examples, not generated CAD:
+
+```bash
+mkdir -p frontpanel/variants
+cp examples/drift/panel.yaml frontpanel/panel.yaml
+cp examples/drift/algorithms.yaml frontpanel/algorithms.yaml
+cp examples/drift/variants/*.yaml frontpanel/variants/
+```
+
+Then change, in this order:
+
+1. `panel.id`, `panel.name`, HP/actual width and panel thickness;
+2. font registry and identity positions;
+3. mechanical element centers and opening diameters from actual component drawings/PCB coordinates;
+4. visible knob/cap sizes used for label clearance;
+5. jack `direction` and any `connection` blocks;
+6. output backing, if desired;
+7. generated-file license holder/policy;
+8. algorithm matrix;
+9. manufacturing variants.
+
+Validate after each mechanical edit. Do not use a successful preview as evidence that a physical
+opening is correct.
+
+## 10. Recommended production flow
+
+```text
+edit YAML
+   ↓
+panelgen validate
+   ↓
+tests/review
+   ↓
+panelgen build
+   ↓
+open generated .kicad_pro in KiCad
+   ↓
+kicad-cli DRC + timestamped Gerber ZIP
+   ↓
+independent manufacturing review
+   ↓
+order
+```
+
+For embedding the tool in a module repository, use the dedicated
+[Best-Practice Submodule Integration](https://github.com/napolitano/eurorack-panel-generator/blob/main/integration/README.md) guide.
+
+<p align="center">
+  From Munich with 🖤
+</p>

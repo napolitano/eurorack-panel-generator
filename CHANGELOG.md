@@ -20,6 +20,12 @@ first public release is currently targeted at `0.1.0`.
 - Drift as a self-contained regression example with 28 algorithms across seven banks.
 - Repository CI, CodeQL scanning, Dependabot, contribution templates, and generated GitHub Wiki.
 - Comprehensive user, schema, manufacturing, integration, and contributor documentation.
+- Semantic jack-to-control connections with Bézier, rounded, and wurly routing plus solid/dashed/dotted strokes.
+- Generated KiCad provenance on `Cmts.User` with source, timestamp, license, and optional MOQ permission.
+- Separate CC BY-NC 4.0 generated-design licensing with configurable MOQ additional permission.
+- Timestamped Gerber/drill ZIP packaging with full-tree collision preflight.
+- Doxygen source reference and public-docstring CI contract.
+- JSON Schemas for panel, algorithm-matrix, and variant YAML inputs.
 
 ### Changed
 
@@ -35,3 +41,7 @@ first public release is currently targeted at `0.1.0`.
 - ENIG mask artwork no longer adds an unintended design-side halo around copper artwork.
 - Output-jack backing matches the original inverse-artwork treatment rather than positive text over
   a filled block.
+
+<p align="center">
+  From Munich with 🖤
+</p>

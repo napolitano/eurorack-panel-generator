@@ -1,39 +1,31 @@
 # CLI Reference
 
-`eurorack-panelgen` exposes the `panelgen` command when installed and the equivalent `panelgen.py`
-entry point when running directly from a source checkout.
+`eurorack-panelgen` exposes `panelgen` when installed. A source checkout provides the equivalent
+`python panelgen.py ...` entry point without requiring editable installation.
 
-The project is unreleased. Command names and options are documented as the current development
-contract, not as a stable compatibility promise.
+The CLI is unreleased and may change before `0.1.0`.
 
-## Version
+## Global: `--version`
 
 ```bash
 panelgen --version
 ```
 
-The development build currently reports a PEP 440 development version such as `0.1.0.dev0`.
+Current development builds report a PEP 440 development version such as `0.1.0.dev0`.
 
 ## `validate`
-
-Validate the panel definition and its semantic geometry:
 
 ```bash
 panelgen validate --panel frontpanel/panel.yaml
 ```
 
-Arguments:
-
 | Option | Required | Meaning |
 | --- | --- | --- |
-| `--panel PATH` | yes | Panel YAML definition. |
+| `--panel PATH` | yes | `eurorack-panel/v1` panel definition. |
 
-A successful command prints the resolved physical width and height. Validation currently covers the
-panel model. Algorithm and variant files are loaded and checked when `build` runs.
+Successful validation prints the resolved physical size. Failures return a non-zero process status.
 
 ## `build`
-
-Generate every configured algorithm × variant combination:
 
 ```bash
 panelgen build \
@@ -43,67 +35,84 @@ panelgen build \
   --output-dir build/frontpanels
 ```
 
-Arguments:
-
 | Option | Required | Meaning |
 | --- | --- | --- |
 | `--panel PATH` | yes | Panel YAML definition. |
-| `--algorithms PATH` | yes | Bank/algorithm matrix YAML. |
-| `--variants DIR` | yes | Directory containing variant `*.yaml` files. |
-| `--output-dir DIR` | yes | Caller-owned root beneath which generated files are written. |
+| `--algorithms PATH` | yes | `eurorack-panel-algorithms/v1` bank/algorithm matrix. |
+| `--variants DIR` | yes | Directory whose direct `*.yaml` children define variants. |
+| `--output-dir DIR` | yes | Caller-selected output root. |
 | `--out DIR` | yes | Alias for `--output-dir`. |
+| `--force` | no | Replace only outputs previously registered as panelgen-managed. |
 
-Variant definitions are discovered dynamically. The command does not contain a fixed list of variant
-names.
+### Collision behavior
 
-## Output ownership
+Before writing, `build` computes its complete deterministic output set. If any planned file already
+exists and `--force` is absent, it aborts before generating anything:
 
-`build` creates a marker at:
+```text
+output file already exists: <path>; rerun with --force to replace panelgen-managed outputs
+```
+
+With `--force`, panelgen removes only paths recorded in:
 
 ```text
 <output-dir>/.eurorack-panelgen-managed.json
 ```
 
-Before a subsequent build, only paths recorded in that marker are removed. The output root itself is
-never recursively deleted. Absolute variant destinations and destinations containing `..` are
-rejected.
+The output directory itself is never recursively deleted, and variant output paths may not be absolute
+or escape through `..`.
 
-This behavior is part of the submodule-integration safety contract: a host repository may place other
-artifacts in the same parent output directory without granting the generator ownership of them.
+## `export-gerbers`
+
+```bash
+panelgen export-gerbers --root build/frontpanels
+```
+
+| Option | Required | Meaning |
+| --- | --- | --- |
+| `--root DIR` | yes | Generated tree containing `.kicad_pcb` files. |
+| `--force` | no | Replace an existing ZIP with the same timestamped filename. |
+
+Requirements: `kicad-cli` must be available on `PATH`.
+
+The command uses one UTC timestamp for the complete invocation. For each board it runs KiCad DRC,
+Gerber export, Excellon drill export, and produces a ready-to-transfer ZIP. Gerber, drill, job/report
+members and the ZIP carry the timestamp.
+
+Before exporting a tree, panelgen preflights **all** target ZIP filenames. Without `--force`, one
+collision aborts the complete export before any board is processed.
+
+For deterministic/reproducible timestamps:
+
+```bash
+SOURCE_DATE_EPOCH=1787275020 panelgen export-gerbers --root build/frontpanels
+```
 
 ## Exit behavior
 
-The CLI returns a non-zero process status when parsing, validation, variant discovery, font resolution,
-or generation raises an error. CI should treat any non-zero status as a hard failure.
+Parsing, YAML validation, geometry validation, missing fonts, output collisions, missing KiCad, DRC
+violations and manufacturing-export failures are hard errors. Automation should treat every non-zero
+exit status as a failed build.
 
-KiCad DRC and Gerber/drill export are intentionally separate from `panelgen build`; use
-`scripts/export_kicad.sh` or an equivalent host-specific KiCad CLI step after generation.
-
-## Running without installing the CLI
-
-From a source checkout:
+## Source-checkout invocation
 
 ```bash
 python panelgen.py validate --panel examples/drift/panel.yaml
-
-python panelgen.py build \
-  --panel examples/drift/panel.yaml \
-  --algorithms examples/drift/algorithms.yaml \
-  --variants examples/drift/variants \
-  --output-dir build/drift-frontpanels
+python panelgen.py build --panel examples/drift/panel.yaml --algorithms examples/drift/algorithms.yaml --variants examples/drift/variants --output-dir build/drift-frontpanels
+python panelgen.py export-gerbers --root build/drift-frontpanels
 ```
-
-`panelgen.py` adds the local `src/` directory to Python's import path. Runtime dependencies must still
-be installed.
 
 ## Windows PowerShell
 
-The same commands work on Windows. A single-line form avoids shell-continuation differences:
-
 ```powershell
+python .\panelgen.py validate --panel .\examples\drift\panel.yaml
+
 python .\panelgen.py build --panel .\examples\drift\panel.yaml --algorithms .\examples\drift\algorithms.yaml --variants .\examples\drift\variants --output-dir .\build\drift-frontpanels
 ```
 
-The Python generation step does not require KiCad. For manufacturing export on Windows, invoke the
-installed `kicad-cli.exe` directly or run the provided shell export helper from an environment such as
-Git Bash or WSL.
+The generation step is pure Python. Manufacturing export additionally requires KiCad's
+`kicad-cli.exe` to be available through `PATH` (or an equivalent containerized invocation).
+
+<p align="center">
+  From Munich with 🖤
+</p>

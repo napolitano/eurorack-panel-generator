@@ -1,143 +1,31 @@
+"""KiCad PCB/project rendering for validated Eurorack panel models."""
+
 from __future__ import annotations
+
+import json
+import math
+import uuid
 from decimal import Decimal
 from pathlib import Path
-import json, math, uuid
+from typing import Iterable
+
 from . import __version__
-from .model import Panel, dec, label_position
+from .connections import ConnectionGeometry, iter_segments, resolve_connections
 from .fonts import font_spec
+from .generation import GenerationMetadata, kicad_comment_lines, make_generation_metadata
+from .model import Panel, label_position, to_decimal
 from .negative import output_background_geometry, simple_polygons
 
-NS = uuid.UUID("e4b25d75-e386-4ab8-9a82-76365c2ebc54")
+UUID_NAMESPACE = uuid.UUID("e4b25d75-e386-4ab8-9a82-76365c2ebc54")
+KICAD_BOARD_FORMAT_VERSION = "20240108"
+USER_COMMENT_LAYER = "Cmts.User"
+COMMENT_OFFSET_X_MM = Decimal("5.0000")
+COMMENT_START_Y_MM = Decimal("0.0000")
+COMMENT_LINE_SPACING_MM = Decimal("1.8000")
+COMMENT_FONT_SIZE_MM = Decimal("1.2700")
+COMMENT_FONT_THICKNESS_MM = Decimal("0.1500")
 
-def uid(name: str) -> str:
-    return str(uuid.uuid5(NS, name))
-
-def fmt(v) -> str:
-    d = dec(v).quantize(Decimal("0.0001"))
-    s = format(d, "f")
-    return s.rstrip("0").rstrip(".") if "." in s else s
-
-def esc(s: str) -> str:
-    return s.replace("\\", "\\\\").replace('"', '\\"')
-
-def stroke(width) -> str:
-    return f'(stroke\n\t\t\t(width {fmt(width)})\n\t\t\t(type solid)\n\t\t)'
-
-def gr_circle(name, cx, cy, diameter, layer="Edge.Cuts", width="0.0500", fill=None):
-    r = dec(diameter)/2
-    f = f'\t(gr_circle\n\t\t(center {fmt(cx)} {fmt(cy)})\n\t\t(end {fmt(dec(cx)+r)} {fmt(cy)})\n\t\t{stroke(width)}\n\t\t(layer "{layer}")'
-    if fill:
-        f += f'\n\t\t(fill {fill})'
-    f += f'\n\t\t(uuid "{uid(name)}")\n\t)'
-    return f
-
-def gr_rect(name, x1,y1,x2,y2,layer,width="0.0500",fill=None):
-    f = f'\t(gr_rect\n\t\t(start {fmt(x1)} {fmt(y1)})\n\t\t(end {fmt(x2)} {fmt(y2)})\n\t\t{stroke(width)}\n\t\t(layer "{layer}")'
-    if fill:
-        f += f'\n\t\t(fill {fill})'
-    f += f'\n\t\t(uuid "{uid(name)}")\n\t)'
-    return f
-
-
-def gr_poly(name, points, layer):
-    pts = " ".join(f"(xy {fmt(x)} {fmt(y)})" for x, y in points)
-    return (
-        "\t(gr_poly\n"
-        f"\t\t(pts {pts})\n"
-        "\t\t(stroke\n"
-        "\t\t\t(width 0)\n"
-        "\t\t\t(type solid)\n"
-        "\t\t)\n"
-        "\t\t(fill solid)\n"
-        f"\t\t(layer \"{layer}\")\n"
-        f"\t\t(uuid \"{uid(name)}\")\n"
-        "\t)"
-    )
-
-def gr_line(name,x1,y1,x2,y2,layer,width):
-    return f'''\t(gr_line
-\t\t(start {fmt(x1)} {fmt(y1)})
-\t\t(end {fmt(x2)} {fmt(y2)})
-\t\t{stroke(width)}
-\t\t(layer "{layer}")
-\t\t(uuid "{uid(name)}")
-\t)'''
-
-def gr_text(name,text,x,y,size,thickness,layer,face="KiCad Font"):
-    return f'''\t(gr_text "{esc(text)}"
-\t\t(at {fmt(x)} {fmt(y)})
-\t\t(layer "{layer}")
-\t\t(uuid "{uid(name)}")
-\t\t(effects
-\t\t\t(font
-\t\t\t\t(face "{esc(face)}")
-\t\t\t\t(size {fmt(size)} {fmt(size)})
-\t\t\t\t(thickness {fmt(thickness)})
-\t\t\t)
-\t\t)
-\t)'''
-
-def bezier_point(points, t: float):
-    p = [(float(dec(x)), float(dec(y))) for x,y in points]
-    a=(1-t)**3; b=3*(1-t)**2*t; c=3*(1-t)*t*t; d=t**3
-    return (a*p[0][0]+b*p[1][0]+c*p[2][0]+d*p[3][0], a*p[0][1]+b*p[1][1]+c*p[2][1]+d*p[3][1])
-
-def _subtract_interval(intervals, cut):
-    lo, hi = cut
-    result = []
-    for a, b in intervals:
-        if hi <= a or lo >= b:
-            result.append((a, b))
-            continue
-        if lo > a:
-            result.append((a, min(lo, b)))
-        if hi < b:
-            result.append((max(hi, a), b))
-    return [(a, b) for a, b in result if b - a > 1e-9]
-
-
-def _clip_segment_outside_circles(p0, p1, circles):
-    """Return parametric intervals of p0->p1 lying outside every circle."""
-    x0, y0 = p0; x1, y1 = p1
-    dx, dy = x1 - x0, y1 - y0
-    a = dx * dx + dy * dy
-    if a <= 1e-18:
-        return []
-    intervals = [(0.0, 1.0)]
-    for cx, cy, radius in circles:
-        fx, fy = x0 - cx, y0 - cy
-        b = 2.0 * (fx * dx + fy * dy)
-        c = fx * fx + fy * fy - radius * radius
-        disc = b * b - 4.0 * a * c
-        if disc <= 0:
-            continue
-        root = math.sqrt(disc)
-        t1 = (-b - root) / (2.0 * a)
-        t2 = (-b + root) / (2.0 * a)
-        lo, hi = max(0.0, min(t1, t2)), min(1.0, max(t1, t2))
-        if hi > lo:
-            intervals = _subtract_interval(intervals, (lo, hi))
-            if not intervals:
-                break
-    return intervals
-
-
-def sampled_bezier(name, points, layer, width, segments=24, keepout_circles=()):
-    out=[]
-    prev=bezier_point(points,0)
-    for i in range(1,segments+1):
-        cur=bezier_point(points,i/segments)
-        intervals = _clip_segment_outside_circles(prev, cur, keepout_circles) if keepout_circles else [(0.0, 1.0)]
-        for part, (a, b) in enumerate(intervals):
-            x1 = prev[0] + (cur[0] - prev[0]) * a
-            y1 = prev[1] + (cur[1] - prev[1]) * a
-            x2 = prev[0] + (cur[0] - prev[0]) * b
-            y2 = prev[1] + (cur[1] - prev[1]) * b
-            out.append(gr_line(f"{name}-{i:02d}-{part:02d}-{layer}", x1, y1, x2, y2, layer, width))
-        prev=cur
-    return out
-
-LAYERS = '''\t(layers
+KICAD_LAYER_TABLE = '''\t(layers
 \t\t(0 "F.Cu" signal)
 \t\t(31 "B.Cu" signal)
 \t\t(32 "B.Adhes" user "B.Adhesive")
@@ -169,76 +57,7 @@ LAYERS = '''\t(layers
 \t\t(58 "User.9" user)
 \t)'''
 
-def render_board(panel: Panel, bank: str, algorithm: str, variant: dict, output: Path):
-    style=panel.style
-    t=dec(style["silk_thickness_mm"])
-    title_size=dec(style["title_size_mm"])
-    algo_size=dec(style["algorithm_size_mm"])
-    label_size=dec(style["label_size_mm"])
-    face=font_spec(panel).kicad_face
-    primary=variant["artwork"]["primary"]
-    accent=variant["artwork"]["accent"]
-    mask_layer=variant["artwork"].get("accent_mask_opening")
-    mask_exp=dec(style["enig_mask_expansion_mm"])
-    objs=[]
-    # Mechanical geometry: exact YAML coordinates.
-    objs.append(gr_rect("panel-outline",0,0,panel.width,panel.height,"Edge.Cuts","0.0500"))
-    for e in panel.elements:
-        objs.append(gr_circle(f"opening-{e.id}",e.x,e.y,e.diameter,"Edge.Cuts","0.0500"))
-    # Identity / algorithm typography.
-    identity=panel.raw.get("identity", {})
-    module_pos=identity.get("module", {})
-    algo_pos=identity.get("algorithm", {})
-    title_x=dec(module_pos.get("x_mm", panel.width/2)); title_y=dec(module_pos.get("y_mm", "10.0000"))
-    algo_x=dec(algo_pos.get("x_mm", panel.width/2)); algo_y=dec(algo_pos.get("y_mm", "121.0000"))
-    # KiCad gr_text is centre-anchored. Identity coordinates may use the original
-    # SVG baseline convention; convert that baseline to an optical centre.
-    if module_pos.get("anchor", "center") == "baseline":
-        title_y -= title_size * dec("0.3500")
-    objs.append(gr_text("title", panel.name, title_x, title_y, title_size, t, accent, face))
-    # Algorithm size is bounded so long names remain inside the 20 mm panel.
-    sz=min(algo_size, max(dec("1.6500"), dec("15.5000")/(dec(str(max(1,len(algorithm))))*dec("0.62"))))
-    if algo_pos.get("anchor", "center") == "baseline":
-        algo_y -= sz * dec("0.3500")
-    objs.append(gr_text("algorithm", algorithm, algo_x, algo_y, sz, t, accent, face))
-    if mask_layer:
-        objs.append(gr_text("title-mask", panel.name, title_x, title_y, title_size, t+mask_exp*2, mask_layer, face))
-        objs.append(gr_text("algorithm-mask", algorithm, algo_x, algo_y, sz, t+mask_exp*2, mask_layer, face))
-    # Functional labels. Output jacks may use the original Free Modular inverse
-    # treatment: a filled backing with both jack opening and label glyphs knocked out.
-    for e in panel.elements:
-        label=e.raw.get("label")
-        if not label or not label.get("text"):
-            continue
-        is_inverse_output = (
-            e.raw.get("direction") == "output"
-            and e.raw.get("background", {}).get("enabled")
-        )
-        if is_inverse_output:
-            geometry, _glyphs = output_background_geometry(panel, e)
-            for index, poly in enumerate(simple_polygons(geometry)):
-                points = list(poly.exterior.coords)[:-1]
-                objs.append(gr_poly(f"output-bg-{e.id}-{index:03d}", points, primary))
-            continue
-        lx, ly = label_position(panel, e)
-        objs.append(gr_text(f"label-{e.id}", str(label["text"]), lx, ly, label_size, t, primary, face))
-    # Original Drift connection curves, sampled to 24 line segments each (48 lines total).
-    for art in panel.artwork:
-        if art.get("type") != "bezier": continue
-        layer=accent if art.get("semantic")=="accent" else primary
-        art_width = dec(art.get("width_mm", "0.6"))
-        keepouts = ()
-        if layer.endswith(".Cu"):
-            edge_clearance = dec(style.get("copper_edge_clearance_mm", "0.5000"))
-            keepouts = tuple(
-                (float(e.x), float(e.y), float(e.diameter / 2 + edge_clearance + art_width / 2))
-                for e in panel.elements
-            )
-        objs.extend(sampled_bezier(art["id"], art["points"], layer, art_width, 24, keepouts))
-        if mask_layer and art.get("semantic")=="accent":
-            # The mask follows the already-clipped copper centreline; its extra width exposes the ENIG artwork.
-            objs.extend(sampled_bezier(art["id"]+"-mask", art["points"], mask_layer, art_width+mask_exp*2, 24, keepouts))
-    setup='''\t(setup
+KICAD_SETUP = '''\t(setup
 \t\t(pad_to_mask_clearance 0)
 \t\t(allow_soldermask_bridges_in_footprints no)
 \t\t(pcbplotparams
@@ -265,24 +84,559 @@ def render_board(panel: Panel, bank: str, algorithm: str, variant: dict, output:
 \t\t\t(outputdirectory "")
 \t\t)
 \t)'''
-    content='\n'.join([
-        '(kicad_pcb', '\t(version 20240108)', '\t(generator "eurorack-panelgen")', f'\t(generator_version "{__version__}")',
-        f'\t(general\n\t\t(thickness {fmt(panel.thickness)})\n\t)', '\t(paper "A4")', LAYERS, setup, '\t(net 0 "")',
-        *objs, ')', ''
-    ])
+
+
+def deterministic_uuid(name: str) -> str:
+    """Return a stable UUID derived from a semantic object name."""
+
+    return str(uuid.uuid5(UUID_NAMESPACE, name))
+
+
+def format_mm(value: object) -> str:
+    """Format millimeter values with deterministic 0.0001 mm precision."""
+
+    quantized = to_decimal(value).quantize(Decimal("0.0001"))
+    text = format(quantized, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def escape_kicad_text(text: str) -> str:
+    """Escape text for a KiCad quoted string."""
+
+    return text.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def _stroke(width_mm: object, line_style: str = "solid") -> str:
+    """Render a KiCad stroke block."""
+
+    style_token = {"solid": "solid", "dashed": "dash", "dotted": "dot"}[line_style]
+    return (
+        "(stroke\n"
+        f"\t\t\t(width {format_mm(width_mm)})\n"
+        f"\t\t\t(type {style_token})\n"
+        "\t\t)"
+    )
+
+
+def _graphic_circle(
+    name: str,
+    center_x: object,
+    center_y: object,
+    diameter_mm: object,
+    layer: str = "Edge.Cuts",
+    width_mm: object = "0.0500",
+    fill: str | None = None,
+) -> str:
+    """Render one KiCad graphic circle."""
+
+    radius = to_decimal(diameter_mm) / 2
+    result = (
+        "\t(gr_circle\n"
+        f"\t\t(center {format_mm(center_x)} {format_mm(center_y)})\n"
+        f"\t\t(end {format_mm(to_decimal(center_x) + radius)} {format_mm(center_y)})\n"
+        f"\t\t{_stroke(width_mm)}\n"
+        f"\t\t(layer \"{layer}\")"
+    )
+    if fill:
+        result += f"\n\t\t(fill {fill})"
+    return result + f'\n\t\t(uuid "{deterministic_uuid(name)}")\n\t)'
+
+
+def _graphic_rectangle(
+    name: str,
+    x1: object,
+    y1: object,
+    x2: object,
+    y2: object,
+    layer: str,
+    width_mm: object = "0.0500",
+    fill: str | None = None,
+) -> str:
+    """Render one KiCad graphic rectangle."""
+
+    result = (
+        "\t(gr_rect\n"
+        f"\t\t(start {format_mm(x1)} {format_mm(y1)})\n"
+        f"\t\t(end {format_mm(x2)} {format_mm(y2)})\n"
+        f"\t\t{_stroke(width_mm)}\n"
+        f"\t\t(layer \"{layer}\")"
+    )
+    if fill:
+        result += f"\n\t\t(fill {fill})"
+    return result + f'\n\t\t(uuid "{deterministic_uuid(name)}")\n\t)'
+
+
+def _graphic_polygon(name: str, points: Iterable[tuple[object, object]], layer: str) -> str:
+    """Render a filled KiCad polygon from a simple exterior ring."""
+
+    point_text = " ".join(f"(xy {format_mm(x)} {format_mm(y)})" for x, y in points)
+    return (
+        "\t(gr_poly\n"
+        f"\t\t(pts {point_text})\n"
+        "\t\t(stroke\n"
+        "\t\t\t(width 0)\n"
+        "\t\t\t(type solid)\n"
+        "\t\t)\n"
+        "\t\t(fill solid)\n"
+        f"\t\t(layer \"{layer}\")\n"
+        f"\t\t(uuid \"{deterministic_uuid(name)}\")\n"
+        "\t)"
+    )
+
+
+def _graphic_line(
+    name: str,
+    start_x: object,
+    start_y: object,
+    end_x: object,
+    end_y: object,
+    layer: str,
+    width_mm: object,
+    line_style: str = "solid",
+) -> str:
+    """Render one KiCad graphic line segment."""
+
+    return f'''\t(gr_line
+\t\t(start {format_mm(start_x)} {format_mm(start_y)})
+\t\t(end {format_mm(end_x)} {format_mm(end_y)})
+\t\t{_stroke(width_mm, line_style)}
+\t\t(layer "{layer}")
+\t\t(uuid "{deterministic_uuid(name)}")
+\t)'''
+
+
+def _graphic_text(
+    name: str,
+    text: str,
+    x_mm: object,
+    y_mm: object,
+    size_mm: object,
+    thickness_mm: object,
+    layer: str,
+    face: str = "KiCad Font",
+    justify: str | None = None,
+) -> str:
+    """Render one KiCad graphic text object."""
+
+    justification = f"\n\t\t\t(justify {justify})" if justify else ""
+    return f'''\t(gr_text "{escape_kicad_text(text)}"
+\t\t(at {format_mm(x_mm)} {format_mm(y_mm)})
+\t\t(layer "{layer}")
+\t\t(uuid "{deterministic_uuid(name)}")
+\t\t(effects
+\t\t\t(font
+\t\t\t\t(face "{escape_kicad_text(face)}")
+\t\t\t\t(size {format_mm(size_mm)} {format_mm(size_mm)})
+\t\t\t\t(thickness {format_mm(thickness_mm)})
+\t\t\t){justification}
+\t\t)
+\t)'''
+
+
+def _subtract_interval(
+    intervals: list[tuple[float, float]], cut: tuple[float, float]
+) -> list[tuple[float, float]]:
+    """Subtract one parametric interval from a list of visible intervals."""
+
+    cut_start, cut_end = cut
+    remaining: list[tuple[float, float]] = []
+    for interval_start, interval_end in intervals:
+        if cut_end <= interval_start or cut_start >= interval_end:
+            remaining.append((interval_start, interval_end))
+            continue
+        if cut_start > interval_start:
+            remaining.append((interval_start, min(cut_start, interval_end)))
+        if cut_end < interval_end:
+            remaining.append((max(cut_end, interval_start), interval_end))
+    return [interval for interval in remaining if interval[1] - interval[0] > 1e-9]
+
+
+def _clip_segment_outside_circles(
+    start: tuple[float, float],
+    end: tuple[float, float],
+    circles: Iterable[tuple[float, float, float]],
+) -> list[tuple[float, float]]:
+    """Return portions of one segment that remain outside all circular keepouts."""
+
+    start_x, start_y = start
+    end_x, end_y = end
+    delta_x = end_x - start_x
+    delta_y = end_y - start_y
+    quadratic_a = delta_x * delta_x + delta_y * delta_y
+    if quadratic_a <= 1e-18:
+        return []
+
+    visible_intervals = [(0.0, 1.0)]
+    for center_x, center_y, radius in circles:
+        offset_x = start_x - center_x
+        offset_y = start_y - center_y
+        quadratic_b = 2.0 * (offset_x * delta_x + offset_y * delta_y)
+        quadratic_c = offset_x * offset_x + offset_y * offset_y - radius * radius
+        discriminant = quadratic_b * quadratic_b - 4.0 * quadratic_a * quadratic_c
+        if discriminant <= 0:
+            continue
+        root = math.sqrt(discriminant)
+        first = (-quadratic_b - root) / (2.0 * quadratic_a)
+        second = (-quadratic_b + root) / (2.0 * quadratic_a)
+        cut_start = max(0.0, min(first, second))
+        cut_end = min(1.0, max(first, second))
+        if cut_end > cut_start:
+            visible_intervals = _subtract_interval(visible_intervals, (cut_start, cut_end))
+            if not visible_intervals:
+                break
+    return visible_intervals
+
+
+def _render_sampled_path(
+    object_name: str,
+    points: Iterable[tuple[float, float]],
+    layer: str,
+    width_mm: object,
+    line_style: str,
+    keepout_circles: Iterable[tuple[float, float, float]] = (),
+) -> list[str]:
+    """Render a sampled path, optionally clipping copper away from mechanical openings."""
+
+    objects: list[str] = []
+    for segment_index, (start, end) in enumerate(iter_segments(points)):
+        visible_intervals = (
+            _clip_segment_outside_circles(start, end, keepout_circles)
+            if keepout_circles
+            else [(0.0, 1.0)]
+        )
+        for part_index, (visible_start, visible_end) in enumerate(visible_intervals):
+            start_x = start[0] + (end[0] - start[0]) * visible_start
+            start_y = start[1] + (end[1] - start[1]) * visible_start
+            end_x = start[0] + (end[0] - start[0]) * visible_end
+            end_y = start[1] + (end[1] - start[1]) * visible_end
+            objects.append(
+                _graphic_line(
+                    f"{object_name}-{segment_index:03d}-{part_index:02d}-{layer}",
+                    start_x,
+                    start_y,
+                    end_x,
+                    end_y,
+                    layer,
+                    width_mm,
+                    line_style,
+                )
+            )
+    return objects
+
+
+def _copper_keepouts(panel: Panel, artwork_width_mm: Decimal) -> tuple[tuple[float, float, float], ...]:
+    """Build circular copper keepouts around every panel opening."""
+
+    edge_clearance = to_decimal(panel.style.get("copper_edge_clearance_mm", "0.5000"))
+    return tuple(
+        (
+            float(element.x_mm),
+            float(element.y_mm),
+            float(element.diameter_mm / 2 + edge_clearance + artwork_width_mm / 2),
+        )
+        for element in panel.elements
+    )
+
+
+def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
+    """Render module and algorithm identity typography for one PCB variant."""
+
+    style = panel.style
+    silk_thickness = to_decimal(style["silk_thickness_mm"])
+    title_size = to_decimal(style["title_size_mm"])
+    algorithm_size = to_decimal(style["algorithm_size_mm"])
+    face = font_spec(panel).kicad_face
+    accent_layer = variant["artwork"]["accent"]
+    mask_layer = variant["artwork"].get("accent_mask_opening")
+    mask_expansion = to_decimal(style["enig_mask_expansion_mm"])
+    identity = panel.raw.get("identity", {})
+    module_position = identity.get("module", {})
+    algorithm_position = identity.get("algorithm", {})
+    title_x = to_decimal(module_position.get("x_mm", panel.width_mm / 2))
+    title_y = to_decimal(module_position.get("y_mm", "10.0000"))
+    algorithm_x = to_decimal(algorithm_position.get("x_mm", panel.width_mm / 2))
+    algorithm_y = to_decimal(algorithm_position.get("y_mm", "121.0000"))
+
+    if module_position.get("anchor", "center") == "baseline":
+        title_y -= title_size * to_decimal("0.3500")
+    effective_algorithm_size = min(
+        algorithm_size,
+        max(
+            to_decimal("1.6500"),
+            to_decimal("15.5000")
+            / (to_decimal(str(max(1, len(algorithm)))) * to_decimal("0.62")),
+        ),
+    )
+    if algorithm_position.get("anchor", "center") == "baseline":
+        algorithm_y -= effective_algorithm_size * to_decimal("0.3500")
+
+    objects = [
+        _graphic_text(
+            "title",
+            panel.name,
+            title_x,
+            title_y,
+            title_size,
+            silk_thickness,
+            accent_layer,
+            face,
+        ),
+        _graphic_text(
+            "algorithm",
+            algorithm,
+            algorithm_x,
+            algorithm_y,
+            effective_algorithm_size,
+            silk_thickness,
+            accent_layer,
+            face,
+        ),
+    ]
+    if mask_layer:
+        objects.extend(
+            [
+                _graphic_text(
+                    "title-mask",
+                    panel.name,
+                    title_x,
+                    title_y,
+                    title_size,
+                    silk_thickness + mask_expansion * 2,
+                    mask_layer,
+                    face,
+                ),
+                _graphic_text(
+                    "algorithm-mask",
+                    algorithm,
+                    algorithm_x,
+                    algorithm_y,
+                    effective_algorithm_size,
+                    silk_thickness + mask_expansion * 2,
+                    mask_layer,
+                    face,
+                ),
+            ]
+        )
+    return objects
+
+
+def _functional_label_objects(panel: Panel, variant: dict) -> list[str]:
+    """Render functional labels and inverse output-jack backgrounds."""
+
+    primary_layer = variant["artwork"]["primary"]
+    face = font_spec(panel).kicad_face
+    label_size = to_decimal(panel.style["label_size_mm"])
+    thickness = to_decimal(panel.style["silk_thickness_mm"])
+    objects: list[str] = []
+    for element in panel.elements:
+        label = element.raw.get("label")
+        if not label or not label.get("text"):
+            continue
+        inverse_output = (
+            element.raw.get("direction") == "output"
+            and element.raw.get("background", {}).get("enabled")
+        )
+        if inverse_output:
+            background_geometry, _ = output_background_geometry(panel, element)
+            for polygon_index, polygon in enumerate(simple_polygons(background_geometry)):
+                exterior = list(polygon.exterior.coords)[:-1]
+                objects.append(
+                    _graphic_polygon(
+                        f"output-bg-{element.id}-{polygon_index:03d}",
+                        exterior,
+                        primary_layer,
+                    )
+                )
+            continue
+        label_x, label_y = label_position(panel, element)
+        objects.append(
+            _graphic_text(
+                f"label-{element.id}",
+                str(label["text"]),
+                label_x,
+                label_y,
+                label_size,
+                thickness,
+                primary_layer,
+                face,
+            )
+        )
+    return objects
+
+
+def _connection_objects(panel: Panel, variant: dict) -> list[str]:
+    """Render YAML-declared jack-to-control connections for a PCB variant."""
+
+    primary_layer = variant["artwork"]["primary"]
+    accent_layer = variant["artwork"]["accent"]
+    mask_layer = variant["artwork"].get("accent_mask_opening")
+    mask_expansion = to_decimal(panel.style.get("enig_mask_expansion_mm", "0.0000"))
+    objects: list[str] = []
+    for connection in resolve_connections(panel):
+        layer = accent_layer if connection.semantic == "accent" else primary_layer
+        width = to_decimal(connection.width_mm)
+        keepouts = _copper_keepouts(panel, width) if layer.endswith(".Cu") else ()
+        objects.extend(
+            _render_sampled_path(
+                connection.id,
+                connection.points,
+                layer,
+                width,
+                connection.line_style,
+                keepouts,
+            )
+        )
+        if mask_layer and connection.semantic == "accent":
+            objects.extend(
+                _render_sampled_path(
+                    f"{connection.id}-mask",
+                    connection.points,
+                    mask_layer,
+                    width + mask_expansion * 2,
+                    connection.line_style,
+                    keepouts,
+                )
+            )
+    return objects
+
+
+def _manual_artwork_objects(panel: Panel, variant: dict) -> list[str]:
+    """Render legacy/freeform sampled Bézier artwork blocks that are not semantic links."""
+
+    objects: list[str] = []
+    primary_layer = variant["artwork"]["primary"]
+    accent_layer = variant["artwork"]["accent"]
+    mask_layer = variant["artwork"].get("accent_mask_opening")
+    mask_expansion = to_decimal(panel.style.get("enig_mask_expansion_mm", "0.0000"))
+    for artwork in panel.artwork:
+        if artwork.get("type") != "bezier":
+            continue
+        points = artwork["points"]
+        numeric_points = [(float(to_decimal(x)), float(to_decimal(y))) for x, y in points]
+        # Freeform artwork stores four Bézier points; sample it explicitly.
+        start, control_1, control_2, end = numeric_points
+        sampled_points: list[tuple[float, float]] = []
+        for index in range(49):
+            position = index / 48
+            inverse = 1.0 - position
+            sampled_points.append(
+                (
+                    inverse**3 * start[0]
+                    + 3 * inverse * inverse * position * control_1[0]
+                    + 3 * inverse * position * position * control_2[0]
+                    + position**3 * end[0],
+                    inverse**3 * start[1]
+                    + 3 * inverse * inverse * position * control_1[1]
+                    + 3 * inverse * position * position * control_2[1]
+                    + position**3 * end[1],
+                )
+            )
+        semantic = str(artwork.get("semantic", "primary"))
+        layer = accent_layer if semantic == "accent" else primary_layer
+        width = to_decimal(artwork.get("width_mm", "0.6000"))
+        line_style = str(artwork.get("style", "solid"))
+        keepouts = _copper_keepouts(panel, width) if layer.endswith(".Cu") else ()
+        objects.extend(
+            _render_sampled_path(
+                str(artwork["id"]), sampled_points, layer, width, line_style, keepouts
+            )
+        )
+        if mask_layer and semantic == "accent":
+            objects.extend(
+                _render_sampled_path(
+                    f"{artwork['id']}-mask",
+                    sampled_points,
+                    mask_layer,
+                    width + mask_expansion * 2,
+                    line_style,
+                    keepouts,
+                )
+            )
+    return objects
+
+
+def _provenance_comment_objects(
+    panel: Panel, metadata: GenerationMetadata
+) -> list[str]:
+    """Place top-aligned generation provenance 5 mm to the right of the panel."""
+
+    comment_x = panel.width_mm + COMMENT_OFFSET_X_MM
+    objects: list[str] = []
+    for line_index, comment_line in enumerate(kicad_comment_lines(panel.raw, metadata)):
+        comment_y = COMMENT_START_Y_MM + COMMENT_LINE_SPACING_MM * line_index
+        objects.append(
+            _graphic_text(
+                f"generation-comment-{line_index}",
+                comment_line,
+                comment_x,
+                comment_y,
+                COMMENT_FONT_SIZE_MM,
+                COMMENT_FONT_THICKNESS_MM,
+                USER_COMMENT_LAYER,
+                "KiCad Font",
+                justify="left top",
+            )
+        )
+    return objects
+
+
+def render_board(
+    panel: Panel,
+    bank: str,
+    algorithm: str,
+    variant: dict,
+    output: Path,
+    metadata: GenerationMetadata | None = None,
+) -> None:
+    """Render a complete KiCad PCB document from the YAML panel model."""
+
+    generation_metadata = metadata or make_generation_metadata(panel.source_dir / "panel.yaml")
+    board_objects: list[str] = [
+        _graphic_rectangle(
+            "panel-outline", 0, 0, panel.width_mm, panel.height_mm, "Edge.Cuts", "0.0500"
+        )
+    ]
+    board_objects.extend(
+        _graphic_circle(
+            f"opening-{element.id}",
+            element.x_mm,
+            element.y_mm,
+            element.diameter_mm,
+            "Edge.Cuts",
+            "0.0500",
+        )
+        for element in panel.elements
+    )
+    board_objects.extend(_identity_objects(panel, algorithm, variant))
+    board_objects.extend(_functional_label_objects(panel, variant))
+    board_objects.extend(_connection_objects(panel, variant))
+    board_objects.extend(_manual_artwork_objects(panel, variant))
+    board_objects.extend(_provenance_comment_objects(panel, generation_metadata))
+
+    content = "\n".join(
+        [
+            "(kicad_pcb",
+            f"\t(version {KICAD_BOARD_FORMAT_VERSION})",
+            '\t(generator "eurorack-panelgen")',
+            f'\t(generator_version "{__version__}")',
+            f"\t(general\n\t\t(thickness {format_mm(panel.thickness_mm)})\n\t)",
+            '\t(paper "A4")',
+            KICAD_LAYER_TABLE,
+            KICAD_SETUP,
+            '\t(net 0 "")',
+            *board_objects,
+            ")",
+            "",
+        ]
+    )
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(content, encoding="utf-8")
 
 
-def render_project(output: Path):
-    """Write a fresh KiCad project shell with no template/reference input.
+def render_project(output: Path) -> None:
+    """Write a fresh, directly openable KiCad project shell with no source-template dependency."""
 
-    KiCad keeps editor/project settings in JSON .kicad_pro files.  The
-    intentionally small structure mirrors KiCad's own blank-project template:
-    defaults that KiCad owns stay empty so opening the project can populate
-    version-appropriate defaults without importing settings from another board.
-    """
-    data = {
+    project_data = {
         "board": {
             "design_settings": {
                 "defaults": {},
@@ -298,10 +652,7 @@ def render_project(output: Path):
             "pinned_footprint_libs": [],
             "pinned_symbol_libs": [],
         },
-        "meta": {
-            "filename": output.name,
-            "version": 1,
-        },
+        "meta": {"filename": output.name, "version": 1},
         "net_settings": {
             "classes": [
                 {
@@ -325,4 +676,4 @@ def render_project(output: Path):
         "text_variables": {},
     }
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    output.write_text(json.dumps(project_data, indent=2) + "\n", encoding="utf-8")

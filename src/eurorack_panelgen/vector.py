@@ -1,122 +1,387 @@
+"""Vector renderers for 1:1 SVG/PDF overlays and DXF machining files."""
+
 from __future__ import annotations
-from decimal import Decimal
+
 from pathlib import Path
-import math
-import svgwrite
-from reportlab.pdfgen import canvas
-from reportlab.lib.units import mm
+
 import ezdxf
-from .model import Panel, dec, label_position
+import svgwrite
+from reportlab.lib.units import mm
+from reportlab.pdfgen import canvas
+
+from .connections import reportlab_dash_pattern, resolve_connections, svg_dash_array
 from .fonts import font_spec, reportlab_font
+from .model import Panel, label_position, to_decimal
 
 
-def bezier(points, t):
-    p=[(float(dec(x)),float(dec(y))) for x,y in points]
-    a=(1-t)**3;b=3*(1-t)**2*t;c=3*(1-t)*t*t;d=t**3
-    return (a*p[0][0]+b*p[1][0]+c*p[2][0]+d*p[3][0], a*p[0][1]+b*p[1][1]+c*p[2][1]+d*p[3][1])
+def _algorithm_font_size(algorithm: str, requested_size_mm: float = 3.0) -> float:
+    """Reduce long algorithm names so they remain inside narrow Drift-style panels."""
 
-def _font_size(algorithm, wanted=3.0):
-    return min(wanted, max(1.65, 15.5/(max(1,len(algorithm))*0.62)))
+    return min(requested_size_mm, max(1.65, 15.5 / (max(1, len(algorithm)) * 0.62)))
 
-def _identity(panel: Panel):
-    ident=panel.raw.get("identity", {})
-    mp=ident.get("module", {}); ap=ident.get("algorithm", {})
+
+def _identity_positions(panel: Panel) -> tuple[float, float, str, float, float, str]:
+    """Return module/algorithm identity positions and anchor modes."""
+
+    identity = panel.raw.get("identity", {})
+    module_position = identity.get("module", {})
+    algorithm_position = identity.get("algorithm", {})
     return (
-        float(dec(mp.get("x_mm", panel.width/2))), float(dec(mp.get("y_mm", "10.0"))), str(mp.get("anchor", "center")),
-        float(dec(ap.get("x_mm", panel.width/2))), float(dec(ap.get("y_mm", "121.0"))), str(ap.get("anchor", "center")),
+        float(to_decimal(module_position.get("x_mm", panel.width_mm / 2))),
+        float(to_decimal(module_position.get("y_mm", "10.0000"))),
+        str(module_position.get("anchor", "center")),
+        float(to_decimal(algorithm_position.get("x_mm", panel.width_mm / 2))),
+        float(to_decimal(algorithm_position.get("y_mm", "121.0000"))),
+        str(algorithm_position.get("anchor", "center")),
     )
 
-def draw_svg(panel: Panel, bank: str, algorithm: str, path: Path, cut_only=False, artwork_only=False):
-    w,h=float(panel.width),float(panel.height)
-    dwg=svgwrite.Drawing(str(path), size=(f"{w}mm",f"{h}mm"), viewBox=f"0 0 {w} {h}")
+
+def _draw_svg_connections(drawing: svgwrite.Drawing, panel: Panel) -> None:
+    """Draw semantic jack-to-control connections into SVG artwork."""
+
+    for connection in resolve_connections(panel):
+        attributes = {
+            "fill": "none",
+            "stroke": "black",
+            "stroke_width": connection.width_mm,
+            "stroke_linecap": "round",
+            "stroke_linejoin": "round",
+        }
+        dash_array = svg_dash_array(connection.line_style, connection.width_mm)
+        if dash_array:
+            attributes["stroke_dasharray"] = dash_array
+        drawing.add(drawing.polyline(connection.points, **attributes))
+
+
+def draw_svg(
+    panel: Panel,
+    bank: str,
+    algorithm: str,
+    path: Path,
+    cut_only: bool = False,
+    artwork_only: bool = False,
+) -> None:
+    """Render a dimensionally exact SVG overlay/cut/artwork file."""
+
+    del bank  # Reserved for future bank-aware graphics while keeping a stable renderer signature.
+    panel_width = float(panel.width_mm)
+    panel_height = float(panel.height_mm)
+    drawing = svgwrite.Drawing(
+        str(path),
+        size=(f"{panel_width}mm", f"{panel_height}mm"),
+        viewBox=f"0 0 {panel_width} {panel_height}",
+    )
     if cut_only:
-        dwg.add(dwg.rect((0,0),(w,h),fill="none",stroke="black",stroke_width=.15))
+        drawing.add(
+            drawing.rect(
+                (0, 0),
+                (panel_width, panel_height),
+                fill="none",
+                stroke="black",
+                stroke_width=0.15,
+            )
+        )
     elif not artwork_only:
-        dwg.add(dwg.rect((0,0),(w,h),fill="white",stroke="black",stroke_width=.15))
+        drawing.add(
+            drawing.rect(
+                (0, 0),
+                (panel_width, panel_height),
+                fill="white",
+                stroke="black",
+                stroke_width=0.15,
+            )
+        )
+
     if not cut_only:
-        # Artwork first; physical cut-outs are drawn last so the preview mirrors the manufactured result.
-        for art in panel.artwork:
-            if art.get("type")=="bezier":
-                pts=[bezier(art["points"],i/48) for i in range(49)]
-                dwg.add(dwg.polyline(pts,fill="none",stroke="black",stroke_width=float(dec(art.get("width_mm","0.6")))))
-        for e in panel.elements:
-            lab=e.raw.get("label")
-            if lab and lab.get("text") and e.raw.get("direction")=="output" and e.raw.get("background",{}).get("enabled"):
-                bg=e.raw["background"]; bw=float(dec(bg["width_mm"])); bh=float(dec(bg["height_mm"])); rr=float(dec(bg["radius_mm"]))
-                top_padding=float(dec(bg.get("top_padding_mm", "1.5000")))
-                hole_clearance=float(dec(bg.get("hole_clearance_mm", "0.3500")))
-                dwg.add(dwg.rect((float(e.x)-bw/2,float(e.y)-float(e.diameter)/2-top_padding),(bw,bh),rx=rr,ry=rr,fill="black"))
-                dwg.add(dwg.circle((float(e.x),float(e.y)),float(e.diameter)/2+hole_clearance,fill="white",stroke="none"))
-        tx,ty,tanchor,ax,ay,aanchor=_identity(panel)
-        fs=font_spec(panel)
-        title_size=float(dec(panel.style["title_size_mm"]))
-        algorithm_size=_font_size(algorithm, float(dec(panel.style["algorithm_size_mm"])))
-        title_kwargs={"text_anchor":"middle", "font_size":title_size, "font_family":fs.family, "font_weight":fs.weight}
-        algo_kwargs={"text_anchor":"middle", "font_size":algorithm_size, "font_family":fs.family, "font_weight":fs.weight}
-        if tanchor == "center": title_kwargs["dominant_baseline"]="middle"
-        if aanchor == "center": algo_kwargs["dominant_baseline"]="middle"
-        dwg.add(dwg.text(panel.name,insert=(tx,ty),**title_kwargs))
-        dwg.add(dwg.text(algorithm,insert=(ax,ay),**algo_kwargs))
-        for e in panel.elements:
-            lab=e.raw.get("label")
-            if lab and lab.get("text"):
-                lx, ly = label_position(panel, e)
-                y=float(ly)
-                fill="white" if e.raw.get("direction")=="output" and e.raw.get("background",{}).get("enabled") else "black"
-                dwg.add(dwg.text(str(lab["text"]),insert=(float(lx),y),text_anchor="middle",font_size=float(dec(panel.style["label_size_mm"])),fill=fill,font_family=fs.family,font_weight=fs.weight))
-    # Mechanical contours are included for print previews/cut files, but never as printable ink in artwork-only exports.
+        _draw_svg_connections(drawing, panel)
+        for artwork in panel.artwork:
+            if artwork.get("type") != "bezier":
+                continue
+            points = [
+                (float(to_decimal(x_value)), float(to_decimal(y_value)))
+                for x_value, y_value in artwork["points"]
+            ]
+            # SVG cubic path preserves freeform artwork without sampling.
+            start, control_1, control_2, end = points
+            path_data = (
+                f"M {start[0]},{start[1]} C {control_1[0]},{control_1[1]} "
+                f"{control_2[0]},{control_2[1]} {end[0]},{end[1]}"
+            )
+            width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
+            line_style = str(artwork.get("style", "solid"))
+            attributes = {
+                "fill": "none",
+                "stroke": "black",
+                "stroke_width": width_mm,
+                "stroke_linecap": "round",
+            }
+            dash_array = svg_dash_array(line_style, width_mm)
+            if dash_array:
+                attributes["stroke_dasharray"] = dash_array
+            drawing.add(drawing.path(path_data, **attributes))
+
+        for element in panel.elements:
+            label = element.raw.get("label")
+            inverse_background = (
+                label
+                and label.get("text")
+                and element.raw.get("direction") == "output"
+                and element.raw.get("background", {}).get("enabled")
+            )
+            if not inverse_background:
+                continue
+            background = element.raw["background"]
+            background_width = float(to_decimal(background["width_mm"]))
+            background_height = float(to_decimal(background["height_mm"]))
+            corner_radius = float(to_decimal(background["radius_mm"]))
+            top_padding = float(to_decimal(background.get("top_padding_mm", "1.5000")))
+            hole_clearance = float(to_decimal(background.get("hole_clearance_mm", "0.3500")))
+            drawing.add(
+                drawing.rect(
+                    (
+                        float(element.x_mm) - background_width / 2,
+                        float(element.y_mm) - float(element.diameter_mm) / 2 - top_padding,
+                    ),
+                    (background_width, background_height),
+                    rx=corner_radius,
+                    ry=corner_radius,
+                    fill="black",
+                )
+            )
+            drawing.add(
+                drawing.circle(
+                    (float(element.x_mm), float(element.y_mm)),
+                    float(element.diameter_mm) / 2 + hole_clearance,
+                    fill="white",
+                    stroke="none",
+                )
+            )
+
+        (
+            title_x,
+            title_y,
+            title_anchor,
+            algorithm_x,
+            algorithm_y,
+            algorithm_anchor,
+        ) = _identity_positions(panel)
+        font = font_spec(panel)
+        title_size = float(to_decimal(panel.style["title_size_mm"]))
+        algorithm_size = _algorithm_font_size(
+            algorithm, float(to_decimal(panel.style["algorithm_size_mm"]))
+        )
+        title_attributes = {
+            "text_anchor": "middle",
+            "font_size": title_size,
+            "font_family": font.family,
+            "font_weight": font.weight,
+        }
+        algorithm_attributes = {
+            "text_anchor": "middle",
+            "font_size": algorithm_size,
+            "font_family": font.family,
+            "font_weight": font.weight,
+        }
+        if title_anchor == "center":
+            title_attributes["dominant_baseline"] = "middle"
+        if algorithm_anchor == "center":
+            algorithm_attributes["dominant_baseline"] = "middle"
+        drawing.add(drawing.text(panel.name, insert=(title_x, title_y), **title_attributes))
+        drawing.add(
+            drawing.text(algorithm, insert=(algorithm_x, algorithm_y), **algorithm_attributes)
+        )
+
+        for element in panel.elements:
+            label = element.raw.get("label")
+            if not label or not label.get("text"):
+                continue
+            label_x, label_y = label_position(panel, element)
+            inverse_output = (
+                element.raw.get("direction") == "output"
+                and element.raw.get("background", {}).get("enabled")
+            )
+            drawing.add(
+                drawing.text(
+                    str(label["text"]),
+                    insert=(float(label_x), float(label_y)),
+                    text_anchor="middle",
+                    font_size=float(to_decimal(panel.style["label_size_mm"])),
+                    fill="white" if inverse_output else "black",
+                    font_family=font.family,
+                    font_weight=font.weight,
+                )
+            )
+
     if not artwork_only:
-        for e in panel.elements:
-            fill = "none" if cut_only else "white"
-            dwg.add(dwg.circle((float(e.x),float(e.y)),float(e.diameter/2),fill=fill,stroke="black",stroke_width=.15))
-    path.parent.mkdir(parents=True,exist_ok=True); dwg.save()
+        for element in panel.elements:
+            drawing.add(
+                drawing.circle(
+                    (float(element.x_mm), float(element.y_mm)),
+                    float(element.diameter_mm / 2),
+                    fill="none" if cut_only else "white",
+                    stroke="black",
+                    stroke_width=0.15,
+                )
+            )
 
-def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path):
-    wpt=float(panel.width)*mm; hpt=float(panel.height)*mm
-    c=canvas.Canvas(str(path),pagesize=(wpt,hpt),bottomup=0)
-    c.setLineWidth(.15*mm); c.rect(0,0,wpt,hpt,stroke=1,fill=0)
-    # Artwork and output background.
-    c.setFillColorRGB(0,0,0); c.setLineWidth(float(dec(panel.style["link_width_mm"]))*mm)
-    for art in panel.artwork:
-        if art.get("type")!="bezier":continue
-        p=[(float(dec(x))*mm,float(dec(y))*mm) for x,y in art["points"]]
-        po=c.beginPath(); po.moveTo(*p[0]); po.curveTo(*p[1],*p[2],*p[3]); c.drawPath(po,stroke=1,fill=0)
-    for e in panel.elements:
-        lab=e.raw.get("label")
-        if lab and lab.get("text") and e.raw.get("direction")=="output" and e.raw.get("background",{}).get("enabled"):
-            bg=e.raw["background"]; bw=float(dec(bg["width_mm"]))*mm; bh=float(dec(bg["height_mm"]))*mm; rr=float(dec(bg["radius_mm"]))*mm
-            top_padding=float(dec(bg.get("top_padding_mm", "1.5000")))
-            hole_clearance=float(dec(bg.get("hole_clearance_mm", "0.3500")))
-            c.setFillColorRGB(0,0,0); c.roundRect(float(e.x)*mm-bw/2,(float(e.y)-float(e.diameter)/2-top_padding)*mm,bw,bh,rr,stroke=0,fill=1)
-            c.setFillColorRGB(1,1,1); c.circle(float(e.x)*mm,float(e.y)*mm,(float(e.diameter)/2+hole_clearance)*mm,stroke=0,fill=1)
-    tx,ty,tanchor,ax,ay,aanchor=_identity(panel)
-    pdf_font=reportlab_font(panel)
-    title_size=float(dec(panel.style["title_size_mm"])) * mm
-    algorithm_size=_font_size(algorithm, float(dec(panel.style["algorithm_size_mm"]))) * mm
-    # ReportLab drawCentredString uses a baseline, matching baseline-anchored identity entries.
-    if tanchor == "center": ty += float(dec(panel.style["title_size_mm"])) * 0.35
-    if aanchor == "center": ay += _font_size(algorithm, float(dec(panel.style["algorithm_size_mm"]))) * 0.35
-    c.setFillColorRGB(0,0,0); c.setFont(pdf_font,title_size); c.drawCentredString(tx*mm,ty*mm,panel.name)
-    c.setFont(pdf_font,algorithm_size); c.drawCentredString(ax*mm,ay*mm,algorithm)
-    for e in panel.elements:
-        lab=e.raw.get("label")
-        if not lab or not lab.get("text"): continue
-        lx, ly = label_position(panel, e)
-        y=float(ly)*mm
-        if e.raw.get("direction")=="output" and e.raw.get("background",{}).get("enabled"): c.setFillColorRGB(1,1,1)
-        else: c.setFillColorRGB(0,0,0)
-        c.setFont(pdf_font,float(dec(panel.style["label_size_mm"]))*mm); c.drawCentredString(float(lx)*mm,y,str(lab["text"]))
-    # Physical openings last, with white interior.
-    c.setFillColorRGB(1,1,1); c.setStrokeColorRGB(0,0,0); c.setLineWidth(.15*mm)
-    for e in panel.elements:
-        c.circle(float(e.x)*mm,float(e.y)*mm,float(e.diameter/2)*mm,stroke=1,fill=1)
-    c.showPage(); c.save()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    drawing.save()
 
-def draw_dxf(panel: Panel, path: Path):
-    doc=ezdxf.new("R2018"); doc.units=4
-    msp=doc.modelspace(); doc.layers.add("CUT")
-    msp.add_lwpolyline([(0,0),(float(panel.width),0),(float(panel.width),float(panel.height)),(0,float(panel.height))],close=True,dxfattribs={"layer":"CUT"})
-    for e in panel.elements:
-        # DXF is Cartesian (origin lower-left, +Y up). This transform preserves the physical top-left YAML geometry.
-        msp.add_circle((float(e.x),float(panel.height - e.y)),float(e.diameter/2),dxfattribs={"layer":"CUT"})
-    path.parent.mkdir(parents=True,exist_ok=True); doc.saveas(path)
+
+def _draw_pdf_connections(pdf: canvas.Canvas, panel: Panel) -> None:
+    """Draw semantic connections into a ReportLab canvas."""
+
+    for connection in resolve_connections(panel):
+        pdf.setLineWidth(connection.width_mm * mm)
+        dash_pattern = reportlab_dash_pattern(connection.line_style, connection.width_mm)
+        pdf.setDash(*([value * mm for value in dash_pattern] if dash_pattern else []))
+        pdf_path = pdf.beginPath()
+        first_point = connection.points[0]
+        pdf_path.moveTo(first_point[0] * mm, first_point[1] * mm)
+        for point_x, point_y in connection.points[1:]:
+            pdf_path.lineTo(point_x * mm, point_y * mm)
+        pdf.drawPath(pdf_path, stroke=1, fill=0)
+    pdf.setDash()
+
+
+def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
+    """Render a print-ready, 1:1 PDF overlay using the configured physical font."""
+
+    del bank
+    width_points = float(panel.width_mm) * mm
+    height_points = float(panel.height_mm) * mm
+    pdf = canvas.Canvas(str(path), pagesize=(width_points, height_points), bottomup=0)
+    pdf.setLineWidth(0.15 * mm)
+    pdf.rect(0, 0, width_points, height_points, stroke=1, fill=0)
+    pdf.setFillColorRGB(0, 0, 0)
+    _draw_pdf_connections(pdf, panel)
+
+    for artwork in panel.artwork:
+        if artwork.get("type") != "bezier":
+            continue
+        points = [
+            (float(to_decimal(x_value)) * mm, float(to_decimal(y_value)) * mm)
+            for x_value, y_value in artwork["points"]
+        ]
+        line_width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
+        pdf.setLineWidth(line_width_mm * mm)
+        dash_pattern = reportlab_dash_pattern(str(artwork.get("style", "solid")), line_width_mm)
+        pdf.setDash(*([value * mm for value in dash_pattern] if dash_pattern else []))
+        path_object = pdf.beginPath()
+        path_object.moveTo(*points[0])
+        path_object.curveTo(*points[1], *points[2], *points[3])
+        pdf.drawPath(path_object, stroke=1, fill=0)
+    pdf.setDash()
+
+    for element in panel.elements:
+        label = element.raw.get("label")
+        inverse_background = (
+            label
+            and label.get("text")
+            and element.raw.get("direction") == "output"
+            and element.raw.get("background", {}).get("enabled")
+        )
+        if not inverse_background:
+            continue
+        background = element.raw["background"]
+        background_width = float(to_decimal(background["width_mm"])) * mm
+        background_height = float(to_decimal(background["height_mm"])) * mm
+        corner_radius = float(to_decimal(background["radius_mm"])) * mm
+        top_padding = float(to_decimal(background.get("top_padding_mm", "1.5000")))
+        hole_clearance = float(to_decimal(background.get("hole_clearance_mm", "0.3500")))
+        pdf.setFillColorRGB(0, 0, 0)
+        pdf.roundRect(
+            float(element.x_mm) * mm - background_width / 2,
+            (float(element.y_mm) - float(element.diameter_mm) / 2 - top_padding) * mm,
+            background_width,
+            background_height,
+            corner_radius,
+            stroke=0,
+            fill=1,
+        )
+        pdf.setFillColorRGB(1, 1, 1)
+        pdf.circle(
+            float(element.x_mm) * mm,
+            float(element.y_mm) * mm,
+            (float(element.diameter_mm) / 2 + hole_clearance) * mm,
+            stroke=0,
+            fill=1,
+        )
+
+    (
+        title_x,
+        title_y,
+        title_anchor,
+        algorithm_x,
+        algorithm_y,
+        algorithm_anchor,
+    ) = _identity_positions(panel)
+    pdf_font = reportlab_font(panel)
+    title_size_mm = float(to_decimal(panel.style["title_size_mm"]))
+    algorithm_size_mm = _algorithm_font_size(
+        algorithm, float(to_decimal(panel.style["algorithm_size_mm"]))
+    )
+    if title_anchor == "center":
+        title_y += title_size_mm * 0.35
+    if algorithm_anchor == "center":
+        algorithm_y += algorithm_size_mm * 0.35
+    pdf.setFillColorRGB(0, 0, 0)
+    pdf.setFont(pdf_font, title_size_mm * mm)
+    pdf.drawCentredString(title_x * mm, title_y * mm, panel.name)
+    pdf.setFont(pdf_font, algorithm_size_mm * mm)
+    pdf.drawCentredString(algorithm_x * mm, algorithm_y * mm, algorithm)
+
+    label_size_points = float(to_decimal(panel.style["label_size_mm"])) * mm
+    for element in panel.elements:
+        label = element.raw.get("label")
+        if not label or not label.get("text"):
+            continue
+        label_x, label_y = label_position(panel, element)
+        inverse_output = (
+            element.raw.get("direction") == "output"
+            and element.raw.get("background", {}).get("enabled")
+        )
+        pdf.setFillColorRGB(1, 1, 1) if inverse_output else pdf.setFillColorRGB(0, 0, 0)
+        pdf.setFont(pdf_font, label_size_points)
+        pdf.drawCentredString(float(label_x) * mm, float(label_y) * mm, str(label["text"]))
+
+    pdf.setFillColorRGB(1, 1, 1)
+    pdf.setStrokeColorRGB(0, 0, 0)
+    pdf.setLineWidth(0.15 * mm)
+    for element in panel.elements:
+        pdf.circle(
+            float(element.x_mm) * mm,
+            float(element.y_mm) * mm,
+            float(element.diameter_mm / 2) * mm,
+            stroke=1,
+            fill=1,
+        )
+    pdf.showPage()
+    pdf.save()
+
+
+def draw_dxf(panel: Panel, path: Path) -> None:
+    """Render panel outline and openings as millimeter DXF machining geometry."""
+
+    document = ezdxf.new("R2018")
+    document.units = 4  # DXF enum for millimeters.
+    modelspace = document.modelspace()
+    document.layers.add("CUT")
+    modelspace.add_lwpolyline(
+        [
+            (0, 0),
+            (float(panel.width_mm), 0),
+            (float(panel.width_mm), float(panel.height_mm)),
+            (0, float(panel.height_mm)),
+        ],
+        close=True,
+        dxfattribs={"layer": "CUT"},
+    )
+    for element in panel.elements:
+        modelspace.add_circle(
+            (float(element.x_mm), float(panel.height_mm - element.y_mm)),
+            float(element.diameter_mm / 2),
+            dxfattribs={"layer": "CUT"},
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document.saveas(path)

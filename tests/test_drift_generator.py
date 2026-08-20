@@ -78,7 +78,7 @@ def test_rendered_board_reproduces_yaml_mechanics(tmp_path):
     actual = []
     for cx, cy, ex, ey in circles:
         actual.append((cx, cy, (ex - cx) * 2))
-    expected = [(e.x, e.y, e.diameter) for e in panel.elements]
+    expected = [(e.x_mm, e.y_mm, e.diameter_mm) for e in panel.elements]
     assert actual == expected
 
 
@@ -195,14 +195,14 @@ def test_enig_copper_curves_respect_mechanical_edge_clearance(tmp_path):
     for vals in lines:
         x1, y1, x2, y2 = map(float, vals)
         for e in panel.elements:
-            required = float(e.diameter) / 2 + clearance + half_width
-            assert segment_distance(float(e.x), float(e.y), x1, y1, x2, y2) >= required - 0.0002
+            required = float(e.diameter_mm) / 2 + clearance + half_width
+            assert segment_distance(float(e.x_mm), float(e.y_mm), x1, y1, x2, y2) >= required - 0.0002
 
 
 def test_4hp_width_is_derived_from_published_3u_profile():
     panel = load_panel(EXAMPLE / "panel.yaml")
     assert panel.hp == 4
-    assert panel.width == D("20.0000")
+    assert panel.width_mm == D("20.0000")
 
 
 def test_unprofiled_hp_requires_explicit_width(tmp_path):
@@ -215,7 +215,7 @@ def test_unprofiled_hp_requires_explicit_width(tmp_path):
         load_panel(target)
     data["panel"]["width_mm"] = "126.7000"
     target.write_text(yaml.safe_dump(data, sort_keys=False))
-    assert load_panel(target).width == D("126.7000")
+    assert load_panel(target).width_mm == D("126.7000")
 
 
 def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
@@ -236,8 +236,13 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
     assert sentinel.read_text() == "keep me\n"
     assert (output / "classic/perlin/overlay/print-1to1.svg").exists()
 
-    # A rebuild cleans only paths recorded by panelgen and still preserves host content.
-    build(EXAMPLE / "panel.yaml", algorithms, variants, output)
+    # Reusing the same filenames without --force is rejected before anything is overwritten.
+    import pytest
+    with pytest.raises(FileExistsError, match="output file already exists"):
+        build(EXAMPLE / "panel.yaml", algorithms, variants, output)
+
+    # --force replaces only panelgen-managed outputs and still preserves host content.
+    build(EXAMPLE / "panel.yaml", algorithms, variants, output, force=True)
     assert sentinel.read_text() == "keep me\n"
     assert (output / ".eurorack-panelgen-managed.json").exists()
 
@@ -342,7 +347,7 @@ def test_output_background_is_true_negative_geometry(tmp_path):
     assert geometry.area > 0
     assert glyphs.area > 0
     assert geometry.intersection(glyphs).area < 1e-9
-    assert not geometry.covers(Point(float(output.x), float(output.y)))
+    assert not geometry.covers(Point(float(output.x_mm), float(output.y_mm)))
     bg = output.raw["background"]
     assert bg["top_padding_mm"] == "1.5000"
     assert bg["hole_clearance_mm"] == "0.3500"
@@ -408,14 +413,14 @@ def test_generated_kicad_uses_ubuntu_and_zero_enig_halo(tmp_path):
 def test_drift_yaml_matches_committed_mechanical_fixture():
     fixture = json.loads((ROOT / "tests/fixtures/drift-mechanics.json").read_text())
     panel = load_panel(EXAMPLE / "panel.yaml")
-    assert panel.width == D(fixture["panel"]["width_mm"])
-    assert panel.height == D(fixture["panel"]["height_mm"])
-    assert panel.thickness == D(fixture["panel"]["thickness_mm"])
+    assert panel.width_mm == D(fixture["panel"]["width_mm"])
+    assert panel.height_mm == D(fixture["panel"]["height_mm"])
+    assert panel.thickness_mm == D(fixture["panel"]["thickness_mm"])
     expected = {
         row["id"]: (D(row["x_mm"]), D(row["y_mm"]), D(row["diameter_mm"]))
         for row in fixture["elements"]
     }
-    actual = {e.id: (e.x, e.y, e.diameter) for e in panel.elements}
+    actual = {e.id: (e.x_mm, e.y_mm, e.diameter_mm) for e in panel.elements}
     assert actual == expected
 
 
@@ -498,7 +503,7 @@ def test_panel_validation_rejects_boundary_and_overlap_errors(tmp_path):
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     speed = next(item for item in data["elements"] if item["id"] == "speed")
     speed["x_mm"] = "1.0000"
-    target = tmp_path / "outside.yaml"
+    target = tmp_path / "outside.y_mmaml"
     target.write_text(yaml.safe_dump(data, sort_keys=False))
     with pytest.raises(ValueError, match="opening exceeds panel boundary"):
         load_panel(target)
@@ -523,8 +528,8 @@ def test_variant_loader_rejects_missing_duplicate_and_escape_paths(tmp_path):
     with pytest.raises(ValueError, match="no variant definitions found"):
         _load_variants(variants)
 
-    (variants / "a.yaml").write_text("id: same\nkind: overlay\n")
-    (variants / "b.yaml").write_text("id: same\nkind: metal\n")
+    (variants / "a.yaml").write_text("id: same\nkind: overlay\noutputs: [print_svg]\n")
+    (variants / "b.yaml").write_text("id: same\nkind: metal\noutputs: [machining_dxf]\n")
     with pytest.raises(ValueError, match="duplicate variant id"):
         _load_variants(variants)
 
@@ -561,3 +566,211 @@ def test_font_file_override_and_missing_file(tmp_path):
     bad = load_panel(target)
     with pytest.raises(RuntimeError, match="configured font file does not exist"):
         resolve_font_file(bad)
+
+
+def test_connection_routes_support_bezier_rounded_wurly_and_line_styles(tmp_path):
+    from eurorack_panelgen.connections import resolve_connections
+
+    data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
+    speed_cv = next(item for item in data["elements"] if item["id"] == "speed_cv")
+    texture_cv = next(item for item in data["elements"] if item["id"] == "texture_cv")
+    output = next(item for item in data["elements"] if item["id"] == "output")
+
+    speed_cv["connection"] = {
+        "control": "speed",
+        "path": "rounded",
+        "style": "dashed",
+        "width_mm": "0.7000",
+        "corner_radius_mm": "2.5000",
+        "semantic": "accent",
+    }
+    texture_cv["connection"] = {
+        "control": "texture",
+        "path": "wurly",
+        "style": "dotted",
+        "width_mm": "0.5000",
+        "amplitude_mm": "1.1000",
+        "waves": 4,
+        "semantic": "primary",
+    }
+    output["connection"] = {
+        "control": "atten",
+        "path": "bezier",
+        "style": "solid",
+        "width_mm": "0.6000",
+        "semantic": "accent",
+    }
+    panel_path = tmp_path / "connections.yaml"
+    data["fonts"]["ubuntu_medium"]["file"] = str(TEST_FONT)
+    panel_path.write_text(yaml.safe_dump(data, sort_keys=False))
+    panel = load_panel(panel_path)
+    connections = resolve_connections(panel)
+
+    assert [connection.path_type for connection in connections] == ["rounded", "wurly", "bezier"]
+    assert [connection.line_style for connection in connections] == ["dashed", "dotted", "solid"]
+    assert all(len(connection.points) > 4 for connection in connections)
+
+    standard = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
+    board = tmp_path / "connections.kicad_pcb"
+    render_board(panel, "classic", "Perlin", standard, board)
+    board_text = board.read_text()
+    assert "(type dash)" in board_text
+    assert "(type dot)" in board_text
+
+
+def test_connection_validation_rejects_unknown_control_and_bad_style(tmp_path):
+    import pytest
+
+    data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
+    speed_cv = next(item for item in data["elements"] if item["id"] == "speed_cv")
+    speed_cv["connection"]["control"] = "missing-control"
+    target = tmp_path / "bad-control.y_mmaml"
+    target.write_text(yaml.safe_dump(data, sort_keys=False))
+    with pytest.raises(ValueError, match="unknown element"):
+        load_panel(target)
+
+    speed_cv["connection"]["control"] = "speed"
+    speed_cv["connection"]["style"] = "morse"
+    target.write_text(yaml.safe_dump(data, sort_keys=False))
+    with pytest.raises(ValueError, match="connection.style"):
+        load_panel(target)
+
+
+def test_generated_board_contains_top_aligned_provenance_on_user_comments(tmp_path):
+    from datetime import datetime, timezone
+    from eurorack_panelgen.generation import GenerationMetadata
+
+    panel = _panel_with_test_font(tmp_path)
+    variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
+    metadata = GenerationMetadata(
+        generated_at=datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc),
+        panel_source="frontpanel/panel.yaml",
+    )
+    board = tmp_path / "provenance.kicad_pcb"
+    render_board(panel, "classic", "Perlin", variant, board, metadata)
+    board_text = board.read_text()
+
+    assert '(layer "Cmts.User")' in board_text
+    assert 'Generated by: eurorack-panelgen 0.1.0.dev0' in board_text
+    assert 'Generated at: 2026-08-21T01:17:00Z' in board_text
+    assert 'Source template: frontpanel/panel.yaml' in board_text
+    assert 'License: CC-BY-NC-4.0' in board_text
+    assert 'MOQ exception:' in board_text
+    # Drift is 20 mm wide; the left-aligned provenance block begins 5 mm to its right.
+    assert '(at 25 0)' in board_text
+    assert '(justify left top)' in board_text
+
+
+def test_generated_kicad_license_uses_cc_by_nc_with_narrow_moq_permission(tmp_path):
+    algorithms = tmp_path / "algorithms.yaml"
+    algorithms.write_text("schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n")
+    variants = tmp_path / "variants"
+    variants.mkdir()
+    (variants / "standard.yaml").write_text((EXAMPLE / "variants/pcb-standard.yaml").read_text())
+    output = tmp_path / "generated"
+    build(_panel_yaml_with_test_font(tmp_path), algorithms, variants, output)
+    license_file = next(output.rglob("LICENSE-GENERATED.md"))
+    license_text = license_file.read_text()
+
+    assert "Creative Commons Attribution-NonCommercial 4.0 International" in license_text
+    assert "Additional Permission — Minimum Order Quantity (MOQ)" in license_text
+    assert "up to 1 manufacturing batch per calendar year" in license_text
+    assert "must not exceed that manufacturer's then-current minimum order quantity" in license_text
+    assert "Surplus physical units" in license_text
+
+
+def test_source_date_epoch_makes_generation_timestamp_reproducible(monkeypatch):
+    from eurorack_panelgen.generation import make_generation_metadata
+
+    monkeypatch.setenv("SOURCE_DATE_EPOCH", "1787275020")
+    metadata = make_generation_metadata("frontpanel/panel.yaml")
+    assert metadata.iso_timestamp == "2026-08-21T01:17:00Z"
+    assert metadata.filename_timestamp == "20260821T011700Z"
+
+
+def test_gerber_export_is_timestamped_zipped_and_refuses_same_name_without_force(tmp_path, monkeypatch):
+    import pytest
+    from datetime import datetime, timezone
+    import zipfile
+    import eurorack_panelgen.manufacturing as manufacturing
+
+    board = tmp_path / "panel.kicad_pcb"
+    board.write_text("(kicad_pcb)\n")
+    monkeypatch.setattr(manufacturing.shutil, "which", lambda name: "/usr/bin/kicad-cli")
+
+    def fake_run(command):
+        if "drc" in command:
+            report = Path(command[command.index("--output") + 1])
+            report.write_text("DRC OK\n")
+        elif "gerbers" in command:
+            export_dir = Path(command[command.index("--output") + 1])
+            source_board = Path(command[-1])
+            (export_dir / f"{source_board.stem}-F_Cu.gtl").write_text("G04 copper*\n")
+            (export_dir / f"{source_board.stem}-job.gbrjob").write_text("{}\n")
+        elif "drill" in command:
+            export_dir = Path(command[command.index("--output") + 1])
+            source_board = Path(command[-1])
+            (export_dir / f"{source_board.stem}.drl").write_text("M48\n")
+
+    monkeypatch.setattr(manufacturing, "_run", fake_run)
+    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc)
+    archive = manufacturing.export_board_gerbers(board, timestamp=timestamp)
+
+    assert archive.name == "panel-gerbers-20260821T011700Z.zip"
+    assert not (tmp_path / "gerbers").exists()
+    with zipfile.ZipFile(archive) as package:
+        members = package.namelist()
+    assert members
+    assert all("20260821T011700Z" in member for member in members)
+
+    with pytest.raises(FileExistsError, match="output file already exists"):
+        manufacturing.export_board_gerbers(board, timestamp=timestamp)
+
+    replaced = manufacturing.export_board_gerbers(board, timestamp=timestamp, force=True)
+    assert replaced == archive
+
+
+def test_variant_loader_rejects_unknown_keys_and_outputs(tmp_path):
+    import pytest
+
+    from eurorack_panelgen.cli import _load_variants
+
+    variants = tmp_path / "variants"
+    variants.mkdir()
+    (variants / "bad-overlay.yaml").write_text(
+        "id: overlay\nkind: overlay\noutputs: [print_svg]\nscale: '1.0000'\n"
+    )
+    with pytest.raises(ValueError, match="unsupported key"):
+        _load_variants(variants)
+
+    (variants / "bad-overlay.yaml").write_text(
+        "id: overlay\nkind: overlay\noutputs: [unknown_output]\n"
+    )
+    with pytest.raises(ValueError, match="unsupported overlay output"):
+        _load_variants(variants)
+
+
+def test_gerber_tree_preflights_all_archive_collisions(tmp_path, monkeypatch):
+    import pytest
+    from datetime import datetime, timezone
+    import eurorack_panelgen.manufacturing as manufacturing
+
+    first = tmp_path / "a" / "first.kicad_pcb"
+    second = tmp_path / "b" / "second.kicad_pcb"
+    first.parent.mkdir()
+    second.parent.mkdir()
+    first.write_text("(kicad_pcb)\n")
+    second.write_text("(kicad_pcb)\n")
+    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc)
+    collision = second.parent / "second-gerbers-20260821T011700Z.zip"
+    collision.write_bytes(b"existing")
+
+    called: list[Path] = []
+    monkeypatch.setattr(
+        manufacturing,
+        "export_board_gerbers",
+        lambda board, **kwargs: called.append(Path(board)) or Path(board).with_suffix(".zip"),
+    )
+    with pytest.raises(FileExistsError, match="output file already exists"):
+        manufacturing.export_tree_gerbers(tmp_path, timestamp=timestamp)
+    assert called == []

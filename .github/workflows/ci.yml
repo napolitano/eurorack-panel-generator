@@ -31,16 +31,29 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Compile Python sources
         run: python -m compileall -q src scripts
-      - name: Ruff critical static checks
-        run: ruff check --select E9,F63,F7,F82 .
+      - name: Ruff static checks
+        run: ruff check src tests scripts panelgen.py
+      - name: Source documentation contract
+        run: python scripts/check_source_docs.py
       - name: Repository contract checks
         run: python scripts/check_repo.py
       - name: Build documentation mirror
         run: python scripts/build_wiki.py --output .wiki-build
-      - name: Install ShellCheck
+      - name: Install documentation and shell tooling
         run: |
           sudo apt-get update
-          sudo apt-get install -y shellcheck
+          sudo apt-get install -y doxygen shellcheck
+      - name: Build Doxygen source reference
+        run: |
+          doxygen Doxyfile
+          python scripts/postprocess_doxygen.py build/doxygen/html
+          grep -R -q "From Munich with 🖤" build/doxygen/html
+      - uses: actions/upload-artifact@v7
+        with:
+          name: doxygen-source-reference
+          path: build/doxygen/html/
+          if-no-files-found: error
+          retention-days: 14
       - name: Shellcheck
         run: shellcheck scripts/*.sh
 
@@ -148,7 +161,7 @@ jobs:
             --output-dir "$GITHUB_WORKSPACE/build/drift-frontpanels"
       - name: Verify generated manifest
         run: python scripts/check_build.py build/drift-frontpanels
-      - name: KiCad DRC and Gerber/drill export
+      - name: KiCad DRC and timestamped Gerber/drill ZIP export
         run: |
           FONT_FILE="$(fc-match -f '%{file}' 'Ubuntu:style=Medium')"
           FONT_DIR="$(dirname "$FONT_FILE")"
@@ -160,6 +173,8 @@ jobs:
             -w /work \
             kicad/kicad:10.0.5 \
             bash -lc 'fc-cache -f >/dev/null 2>&1 || true; ./scripts/export_kicad.sh build/drift-frontpanels'
+      - name: Verify manufacturing ZIP packages
+        run: python scripts/check_build.py build/drift-frontpanels --require-gerbers
       - uses: actions/upload-artifact@v7
         with:
           name: drift-frontpanels

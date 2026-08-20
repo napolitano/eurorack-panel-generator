@@ -55,3 +55,7 @@ reimplementation. This is intentional and should be considered before contributi
 ## Conduct
 
 Participation is governed by `CODE_OF_CONDUCT.md`.
+
+<p align="center">
+  From Munich with 🖤
+</p>

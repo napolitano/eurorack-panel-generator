@@ -19,3 +19,7 @@ repository's PolyForm Noncommercial License 1.0.0 as described in `CONTRIBUTING.
 
 Governance can be revised if the contributor base grows enough to justify additional maintainers or a
 formal review process.
+
+<p align="center">
+  From Munich with 🖤
+</p>

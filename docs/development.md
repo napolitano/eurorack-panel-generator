@@ -1,7 +1,7 @@
 # Development
 
-The project is unreleased. Contributions should preserve deterministic generation and manufacturing
-semantics rather than optimizing only for visual previews.
+The project is unreleased. Changes are evaluated primarily on deterministic geometry, clear source,
+manufacturing safety and documentation quality.
 
 ## Environment
 
@@ -13,26 +13,32 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Install the Ubuntu font used by the Drift fixture when running the full example locally.
+Install the font used by any fixture you render. The Drift CI fixture uses Ubuntu Medium.
 
-## Local quality suite
+## Local quality gates
 
 ```bash
-ruff check --select E9,F63,F7,F82 .
+python -m compileall -q src scripts panelgen.py
+ruff check src tests scripts panelgen.py
+python scripts/check_source_docs.py
 python scripts/check_repo.py
+pytest -q
 pytest --cov=eurorack_panelgen --cov-report=term-missing --cov-branch
 python -m build
 python -m twine check dist/*
 ```
 
-For an auto-format pass:
+Doxygen source reference:
 
 ```bash
-ruff check .
-ruff format .
+doxygen Doxyfile
+python scripts/postprocess_doxygen.py build/doxygen/html
 ```
 
-## Full Drift integration build
+The repository contract requires public-source docstrings and mandatory documentation footers, so these
+are not optional cleanup steps before merge.
+
+## Full Drift build
 
 ```bash
 panelgen build \
@@ -40,54 +46,64 @@ panelgen build \
   --algorithms examples/drift/algorithms.yaml \
   --variants examples/drift/variants \
   --output-dir build/drift-frontpanels
-
-./scripts/export_kicad.sh build/drift-frontpanels
 ```
 
-The KiCad step requires `kicad-cli` and the configured font to be visible to KiCad.
+Re-run intentionally with `--force`; a second non-force run should fail by design.
 
-## Tests
+With KiCad 10.x:
 
-Tests should favor numeric/geometric assertions over screenshot-only comparisons. A visual rendering
-can look plausible while a hole center, diameter, layer assignment, or mask opening is wrong.
+```bash
+./scripts/export_kicad.sh build/drift-frontpanels
+python scripts/check_build.py build/drift-frontpanels --require-gerbers
+```
 
-Regression tests should cover:
+## Testing policy
 
-- exact mechanical coordinates,
-- panel boundaries,
-- variant layer mapping,
-- typography identity,
-- negative output geometry,
-- managed-output safety,
-- fresh KiCad project generation,
-- host-repository/submodule invocation.
+Prefer numeric/geometric assertions over screenshot-only tests. A panel can look plausible while a
+hole, layer, mask opening, clearance or physical output dimension is wrong.
+
+Regression coverage should include:
+
+- exact mechanical coordinates and dimensions;
+- HP/actual-width resolution;
+- opening containment and collisions;
+- label placement and visible hardware clearance;
+- font identity and missing-font failure;
+- inverse output-jack negative geometry;
+- all connection path/line styles;
+- PCB semantic layer mapping and ENIG mask geometry;
+- User.Comments provenance position/content;
+- generated-file licensing policy;
+- build collision and `--force` behavior;
+- submodule/caller-selected output paths;
+- fresh KiCad project generation;
+- timestamped Gerber ZIP naming and collision preflight.
+
+## Source style
+
+Public functions/classes require docstrings. Mechanical properties should carry unit suffixes in names
+where ambiguity is possible. Constants use uppercase names. Complex geometry belongs in focused helper
+functions rather than inline expression chains.
+
+A feature is not complete when only the renderer changed: update schema/runtime validation, tests,
+YAML reference and usage documentation together.
 
 ## Documentation and wiki
 
-`docs/` is canonical. Before committing documentation changes:
+`docs/` is canonical. Build the managed Wiki mirror with:
 
 ```bash
-python scripts/check_repo.py
 python scripts/build_wiki.py --output .wiki-build
 ```
 
-The second command produces the same managed Markdown pages that the wiki workflow publishes.
-
-### One-time GitHub Wiki setup
-
-GitHub's wiki Git repository is not available until the wiki has been enabled and its first page has
-been created once in the GitHub UI. After that initialization, configure a repository Actions secret
-named `WIKI_PUSH_TOKEN` containing a dedicated credential that can push to
-`https://github.com/napolitano/eurorack-panel-generator.wiki.git`.
-
-For a public repository, a dedicated classic PAT limited to the `public_repo` scope is the conservative
-fallback if your account policy permits classic PATs. Whatever credential type you choose, verify that
-it can clone and push the `.wiki.git` repository before storing it as the secret.
-
-The workflow deliberately does **not** fall back to `GITHUB_TOKEN`. It fails clearly when the wiki
-credential is missing or the wiki has not been initialized.
+Direct Wiki edits are intentionally overwritten. The Wiki Git repository must be initialized once in
+the GitHub UI and `WIKI_PUSH_TOKEN` must be configured for the sync workflow.
 
 ## Pull requests
 
-Follow `CONTRIBUTING.md` and complete the pull-request checklist. Changes that modify generated
-manufacturing geometry need corresponding tests and documentation.
+Follow `CONTRIBUTING.md`. Changes affecting physical geometry, generated licensing or manufacturing
+output require explicit PR checklist acknowledgement and regression tests.
+
+<p align="center">
+  From Munich with 🖤
+</p>
