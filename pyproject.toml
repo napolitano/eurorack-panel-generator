@@ -46,7 +46,7 @@ dev = [
   "build>=1.2,<2",
   "jsonschema>=4.23,<5",
   "pytest>=8.4,<9",
-  "pytest-cov>=6.2,<7",
+  "pytest-cov>=6.2,<8",
   "ruff==0.16.4",
   "twine>=6.1,<7",
 ]
