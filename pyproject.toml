@@ -45,7 +45,7 @@ dependencies = [
 dev = [
   "build>=1.2,<2",
   "jsonschema>=4.23,<5",
-  "pytest>=8.4,<9",
+  "pytest>=8.4,<10",
   "pytest-cov>=6.2,<7",
   "ruff==0.16.4",
   "twine>=6.1,<7",
