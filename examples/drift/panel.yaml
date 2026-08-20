@@ -6,6 +6,12 @@ panel:
   hp: 4
   height_mm: '128.5000'
   thickness_mm: '1.6000'
+kicad:
+  paper: auto
+  panel_origin:
+    x_mm: '20.0000'
+    y_mm: '20.0000'
+  grid_origin: panel
 fonts:
   ubuntu_medium:
     family: Ubuntu

@@ -41,6 +41,8 @@ first public release is currently targeted at `0.1.0`.
 - ENIG mask artwork no longer adds an unintended design-side halo around copper artwork.
 - Output-jack backing matches the original inverse-artwork treatment rather than positive text over
   a filled block.
+- Font discovery no longer assumes `fontconfig`; installed Windows/macOS/Linux TTF/OTF fonts can be
+  resolved directly, and `validate` now checks the exact render font before a build.
 
 <p align="center">
   From Munich with 🖤

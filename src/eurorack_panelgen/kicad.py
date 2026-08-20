@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Iterable
@@ -24,6 +25,34 @@ COMMENT_START_Y_MM = Decimal("0.0000")
 COMMENT_LINE_SPACING_MM = Decimal("1.8000")
 COMMENT_FONT_SIZE_MM = Decimal("1.2700")
 COMMENT_FONT_THICKNESS_MM = Decimal("0.1500")
+DEFAULT_PANEL_ORIGIN_X_MM = Decimal("20.0000")
+DEFAULT_PANEL_ORIGIN_Y_MM = Decimal("20.0000")
+DRAWING_SHEET_MARGIN_MM = Decimal("10.0000")
+KICAD_PAPER_SIZES_MM = {
+    "A4": (Decimal("297.0000"), Decimal("210.0000")),
+    "A3": (Decimal("420.0000"), Decimal("297.0000")),
+    "A2": (Decimal("594.0000"), Decimal("420.0000")),
+    "A1": (Decimal("841.0000"), Decimal("594.0000")),
+    "A0": (Decimal("1189.0000"), Decimal("841.0000")),
+}
+
+
+@dataclass(frozen=True)
+class KiCadLayout:
+    """Placement of the logical panel coordinate system on a KiCad drawing sheet."""
+
+    paper: str
+    panel_origin_x_mm: Decimal
+    panel_origin_y_mm: Decimal
+    grid_origin_mode: str
+
+    def point(self, x_mm: object, y_mm: object) -> tuple[Decimal, Decimal]:
+        """Translate one panel-local point into KiCad page coordinates."""
+
+        return (
+            self.panel_origin_x_mm + to_decimal(x_mm),
+            self.panel_origin_y_mm + to_decimal(y_mm),
+        )
 
 KICAD_LAYER_TABLE = '''\t(layers
 \t\t(0 "F.Cu" signal)
@@ -57,7 +86,7 @@ KICAD_LAYER_TABLE = '''\t(layers
 \t\t(58 "User.9" user)
 \t)'''
 
-KICAD_SETUP = '''\t(setup
+KICAD_SETUP_TEMPLATE = '''\t(setup
 \t\t(pad_to_mask_clearance 0)
 \t\t(allow_soldermask_bridges_in_footprints no)
 \t\t(pcbplotparams
@@ -84,6 +113,83 @@ KICAD_SETUP = '''\t(setup
 \t\t\t(outputdirectory "")
 \t\t)
 \t)'''
+
+
+def _estimated_comment_width_mm(lines: Iterable[str]) -> Decimal:
+    """Estimate the provenance block width for drawing-sheet selection."""
+
+    longest_line = max((len(line) for line in lines), default=0)
+    return COMMENT_FONT_SIZE_MM * Decimal("0.6200") * longest_line
+
+
+def _resolve_paper(
+    requested_paper: str,
+    required_width_mm: Decimal,
+    required_height_mm: Decimal,
+) -> str:
+    """Resolve an explicit or automatic ISO drawing-sheet size."""
+
+    if requested_paper != "auto":
+        if requested_paper not in KICAD_PAPER_SIZES_MM:
+            raise ValueError(f"unsupported KiCad paper size {requested_paper!r}")
+        width_mm, height_mm = KICAD_PAPER_SIZES_MM[requested_paper]
+        if required_width_mm > width_mm or required_height_mm > height_mm:
+            raise ValueError(
+                f"generated panel does not fit on requested KiCad {requested_paper} sheet; "
+                "use kicad.paper: auto or select a larger ISO sheet"
+            )
+        return requested_paper
+
+    for paper, (width_mm, height_mm) in KICAD_PAPER_SIZES_MM.items():
+        if required_width_mm <= width_mm and required_height_mm <= height_mm:
+            return paper
+    raise ValueError("generated panel/provenance does not fit on supported KiCad A0-A4 sheets")
+
+
+def resolve_kicad_layout(panel: Panel, metadata: GenerationMetadata) -> KiCadLayout:
+    """Resolve sheet placement so generated boards open inside the KiCad drawing sheet."""
+
+    settings = panel.raw.get("kicad", {})
+    origin = settings.get("panel_origin", {})
+    origin_x_mm = to_decimal(origin.get("x_mm", DEFAULT_PANEL_ORIGIN_X_MM))
+    origin_y_mm = to_decimal(origin.get("y_mm", DEFAULT_PANEL_ORIGIN_Y_MM))
+    grid_origin_mode = str(settings.get("grid_origin", "panel"))
+    requested_paper = str(settings.get("paper", "auto"))
+
+    comment_lines = kicad_comment_lines(panel.raw, metadata)
+    comment_left_mm = origin_x_mm + panel.width_mm + COMMENT_OFFSET_X_MM
+    comment_right_mm = comment_left_mm + _estimated_comment_width_mm(comment_lines)
+    panel_right_mm = origin_x_mm + panel.width_mm
+    panel_bottom_mm = origin_y_mm + panel.height_mm
+    comment_bottom_mm = (
+        origin_y_mm
+        + COMMENT_START_Y_MM
+        + COMMENT_LINE_SPACING_MM * max(0, len(comment_lines) - 1)
+        + COMMENT_FONT_SIZE_MM
+    )
+    required_width_mm = max(panel_right_mm, comment_right_mm) + DRAWING_SHEET_MARGIN_MM
+    required_height_mm = max(panel_bottom_mm, comment_bottom_mm) + DRAWING_SHEET_MARGIN_MM
+    paper = _resolve_paper(requested_paper, required_width_mm, required_height_mm)
+    return KiCadLayout(paper, origin_x_mm, origin_y_mm, grid_origin_mode)
+
+
+def _render_kicad_setup(layout: KiCadLayout) -> str:
+    """Render board setup with the grid aligned to the panel-local coordinate origin."""
+
+    if layout.grid_origin_mode == "panel":
+        grid_line = (
+            f"\t\t(grid_origin {format_mm(layout.panel_origin_x_mm)} "
+            f"{format_mm(layout.panel_origin_y_mm)})\n"
+        )
+    elif layout.grid_origin_mode == "page":
+        grid_line = ""
+    else:
+        raise ValueError("kicad.grid_origin must be 'panel' or 'page'")
+    return KICAD_SETUP_TEMPLATE.replace(
+        "\t\t(pad_to_mask_clearance 0)\n",
+        "\t\t(pad_to_mask_clearance 0)\n" + grid_line,
+        1,
+    )
 
 
 def deterministic_uuid(name: str) -> str:
@@ -126,14 +232,17 @@ def _graphic_circle(
     layer: str = "Edge.Cuts",
     width_mm: object = "0.0500",
     fill: str | None = None,
+    layout: KiCadLayout | None = None,
 ) -> str:
     """Render one KiCad graphic circle."""
 
     radius = to_decimal(diameter_mm) / 2
+    layout = layout or KiCadLayout("A4", Decimal("0"), Decimal("0"), "page")
+    translated_x, translated_y = layout.point(center_x, center_y)
     result = (
         "\t(gr_circle\n"
-        f"\t\t(center {format_mm(center_x)} {format_mm(center_y)})\n"
-        f"\t\t(end {format_mm(to_decimal(center_x) + radius)} {format_mm(center_y)})\n"
+        f"\t\t(center {format_mm(translated_x)} {format_mm(translated_y)})\n"
+        f"\t\t(end {format_mm(translated_x + radius)} {format_mm(translated_y)})\n"
         f"\t\t{_stroke(width_mm)}\n"
         f"\t\t(layer \"{layer}\")"
     )
@@ -151,13 +260,17 @@ def _graphic_rectangle(
     layer: str,
     width_mm: object = "0.0500",
     fill: str | None = None,
+    layout: KiCadLayout | None = None,
 ) -> str:
     """Render one KiCad graphic rectangle."""
 
+    layout = layout or KiCadLayout("A4", Decimal("0"), Decimal("0"), "page")
+    start_x, start_y = layout.point(x1, y1)
+    end_x, end_y = layout.point(x2, y2)
     result = (
         "\t(gr_rect\n"
-        f"\t\t(start {format_mm(x1)} {format_mm(y1)})\n"
-        f"\t\t(end {format_mm(x2)} {format_mm(y2)})\n"
+        f"\t\t(start {format_mm(start_x)} {format_mm(start_y)})\n"
+        f"\t\t(end {format_mm(end_x)} {format_mm(end_y)})\n"
         f"\t\t{_stroke(width_mm)}\n"
         f"\t\t(layer \"{layer}\")"
     )
@@ -166,10 +279,19 @@ def _graphic_rectangle(
     return result + f'\n\t\t(uuid "{deterministic_uuid(name)}")\n\t)'
 
 
-def _graphic_polygon(name: str, points: Iterable[tuple[object, object]], layer: str) -> str:
+def _graphic_polygon(
+    name: str,
+    points: Iterable[tuple[object, object]],
+    layer: str,
+    layout: KiCadLayout | None = None,
+) -> str:
     """Render a filled KiCad polygon from a simple exterior ring."""
 
-    point_text = " ".join(f"(xy {format_mm(x)} {format_mm(y)})" for x, y in points)
+    layout = layout or KiCadLayout("A4", Decimal("0"), Decimal("0"), "page")
+    translated_points = [layout.point(x, y) for x, y in points]
+    point_text = " ".join(
+        f"(xy {format_mm(x)} {format_mm(y)})" for x, y in translated_points
+    )
     return (
         "\t(gr_poly\n"
         f"\t\t(pts {point_text})\n"
@@ -193,12 +315,16 @@ def _graphic_line(
     layer: str,
     width_mm: object,
     line_style: str = "solid",
+    layout: KiCadLayout | None = None,
 ) -> str:
     """Render one KiCad graphic line segment."""
 
+    layout = layout or KiCadLayout("A4", Decimal("0"), Decimal("0"), "page")
+    translated_start_x, translated_start_y = layout.point(start_x, start_y)
+    translated_end_x, translated_end_y = layout.point(end_x, end_y)
     return f'''\t(gr_line
-\t\t(start {format_mm(start_x)} {format_mm(start_y)})
-\t\t(end {format_mm(end_x)} {format_mm(end_y)})
+\t\t(start {format_mm(translated_start_x)} {format_mm(translated_start_y)})
+\t\t(end {format_mm(translated_end_x)} {format_mm(translated_end_y)})
 \t\t{_stroke(width_mm, line_style)}
 \t\t(layer "{layer}")
 \t\t(uuid "{deterministic_uuid(name)}")
@@ -215,12 +341,15 @@ def _graphic_text(
     layer: str,
     face: str = "KiCad Font",
     justify: str | None = None,
+    layout: KiCadLayout | None = None,
 ) -> str:
     """Render one KiCad graphic text object."""
 
+    layout = layout or KiCadLayout("A4", Decimal("0"), Decimal("0"), "page")
+    translated_x, translated_y = layout.point(x_mm, y_mm)
     justification = f"\n\t\t\t(justify {justify})" if justify else ""
     return f'''\t(gr_text "{escape_kicad_text(text)}"
-\t\t(at {format_mm(x_mm)} {format_mm(y_mm)})
+\t\t(at {format_mm(translated_x)} {format_mm(translated_y)})
 \t\t(layer "{layer}")
 \t\t(uuid "{deterministic_uuid(name)}")
 \t\t(effects
@@ -294,6 +423,7 @@ def _render_sampled_path(
     width_mm: object,
     line_style: str,
     keepout_circles: Iterable[tuple[float, float, float]] = (),
+    layout: KiCadLayout | None = None,
 ) -> list[str]:
     """Render a sampled path, optionally clipping copper away from mechanical openings."""
 
@@ -319,6 +449,7 @@ def _render_sampled_path(
                     layer,
                     width_mm,
                     line_style,
+                    layout,
                 )
             )
     return objects
@@ -338,7 +469,7 @@ def _copper_keepouts(panel: Panel, artwork_width_mm: Decimal) -> tuple[tuple[flo
     )
 
 
-def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
+def _identity_objects(panel: Panel, algorithm: str, variant: dict, layout: KiCadLayout) -> list[str]:
     """Render module and algorithm identity typography for one PCB variant."""
 
     style = panel.style
@@ -380,6 +511,7 @@ def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
             silk_thickness,
             accent_layer,
             face,
+            layout=layout,
         ),
         _graphic_text(
             "algorithm",
@@ -390,6 +522,7 @@ def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
             silk_thickness,
             accent_layer,
             face,
+            layout=layout,
         ),
     ]
     if mask_layer:
@@ -404,6 +537,7 @@ def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
                     silk_thickness + mask_expansion * 2,
                     mask_layer,
                     face,
+                    layout=layout,
                 ),
                 _graphic_text(
                     "algorithm-mask",
@@ -414,13 +548,14 @@ def _identity_objects(panel: Panel, algorithm: str, variant: dict) -> list[str]:
                     silk_thickness + mask_expansion * 2,
                     mask_layer,
                     face,
+                    layout=layout,
                 ),
             ]
         )
     return objects
 
 
-def _functional_label_objects(panel: Panel, variant: dict) -> list[str]:
+def _functional_label_objects(panel: Panel, variant: dict, layout: KiCadLayout) -> list[str]:
     """Render functional labels and inverse output-jack backgrounds."""
 
     primary_layer = variant["artwork"]["primary"]
@@ -445,6 +580,7 @@ def _functional_label_objects(panel: Panel, variant: dict) -> list[str]:
                         f"output-bg-{element.id}-{polygon_index:03d}",
                         exterior,
                         primary_layer,
+                        layout,
                     )
                 )
             continue
@@ -459,12 +595,13 @@ def _functional_label_objects(panel: Panel, variant: dict) -> list[str]:
                 thickness,
                 primary_layer,
                 face,
+                layout=layout,
             )
         )
     return objects
 
 
-def _connection_objects(panel: Panel, variant: dict) -> list[str]:
+def _connection_objects(panel: Panel, variant: dict, layout: KiCadLayout) -> list[str]:
     """Render YAML-declared jack-to-control connections for a PCB variant."""
 
     primary_layer = variant["artwork"]["primary"]
@@ -484,6 +621,7 @@ def _connection_objects(panel: Panel, variant: dict) -> list[str]:
                 width,
                 connection.line_style,
                 keepouts,
+                layout,
             )
         )
         if mask_layer and connection.semantic == "accent":
@@ -495,12 +633,13 @@ def _connection_objects(panel: Panel, variant: dict) -> list[str]:
                     width + mask_expansion * 2,
                     connection.line_style,
                     keepouts,
+                    layout,
                 )
             )
     return objects
 
 
-def _manual_artwork_objects(panel: Panel, variant: dict) -> list[str]:
+def _manual_artwork_objects(panel: Panel, variant: dict, layout: KiCadLayout) -> list[str]:
     """Render legacy/freeform sampled Bézier artwork blocks that are not semantic links."""
 
     objects: list[str] = []
@@ -538,7 +677,7 @@ def _manual_artwork_objects(panel: Panel, variant: dict) -> list[str]:
         keepouts = _copper_keepouts(panel, width) if layer.endswith(".Cu") else ()
         objects.extend(
             _render_sampled_path(
-                str(artwork["id"]), sampled_points, layer, width, line_style, keepouts
+                str(artwork["id"]), sampled_points, layer, width, line_style, keepouts, layout
             )
         )
         if mask_layer and semantic == "accent":
@@ -550,13 +689,14 @@ def _manual_artwork_objects(panel: Panel, variant: dict) -> list[str]:
                     width + mask_expansion * 2,
                     line_style,
                     keepouts,
+                    layout,
                 )
             )
     return objects
 
 
 def _provenance_comment_objects(
-    panel: Panel, metadata: GenerationMetadata
+    panel: Panel, metadata: GenerationMetadata, layout: KiCadLayout
 ) -> list[str]:
     """Place top-aligned generation provenance 5 mm to the right of the panel."""
 
@@ -575,6 +715,7 @@ def _provenance_comment_objects(
                 USER_COMMENT_LAYER,
                 "KiCad Font",
                 justify="left top",
+                layout=layout,
             )
         )
     return objects
@@ -591,9 +732,17 @@ def render_board(
     """Render a complete KiCad PCB document from the YAML panel model."""
 
     generation_metadata = metadata or make_generation_metadata(panel.source_dir / "panel.yaml")
+    layout = resolve_kicad_layout(panel, generation_metadata)
     board_objects: list[str] = [
         _graphic_rectangle(
-            "panel-outline", 0, 0, panel.width_mm, panel.height_mm, "Edge.Cuts", "0.0500"
+            "panel-outline",
+            0,
+            0,
+            panel.width_mm,
+            panel.height_mm,
+            "Edge.Cuts",
+            "0.0500",
+            layout=layout,
         )
     ]
     board_objects.extend(
@@ -604,14 +753,15 @@ def render_board(
             element.diameter_mm,
             "Edge.Cuts",
             "0.0500",
+            layout=layout,
         )
         for element in panel.elements
     )
-    board_objects.extend(_identity_objects(panel, algorithm, variant))
-    board_objects.extend(_functional_label_objects(panel, variant))
-    board_objects.extend(_connection_objects(panel, variant))
-    board_objects.extend(_manual_artwork_objects(panel, variant))
-    board_objects.extend(_provenance_comment_objects(panel, generation_metadata))
+    board_objects.extend(_identity_objects(panel, algorithm, variant, layout))
+    board_objects.extend(_functional_label_objects(panel, variant, layout))
+    board_objects.extend(_connection_objects(panel, variant, layout))
+    board_objects.extend(_manual_artwork_objects(panel, variant, layout))
+    board_objects.extend(_provenance_comment_objects(panel, generation_metadata, layout))
 
     content = "\n".join(
         [
@@ -620,9 +770,9 @@ def render_board(
             '\t(generator "eurorack-panelgen")',
             f'\t(generator_version "{__version__}")',
             f"\t(general\n\t\t(thickness {format_mm(panel.thickness_mm)})\n\t)",
-            '\t(paper "A4")',
+            f'\t(paper "{layout.paper}")',
             KICAD_LAYER_TABLE,
-            KICAD_SETUP,
+            _render_kicad_setup(layout),
             '\t(net 0 "")',
             *board_objects,
             ")",

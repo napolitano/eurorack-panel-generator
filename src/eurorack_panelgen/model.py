@@ -202,6 +202,18 @@ def validate_panel(panel: Panel) -> None:
     if panel.width_mm <= 0 or panel.thickness_mm <= 0:
         raise ValueError("panel dimensions must be positive")
 
+    kicad_settings = panel.raw.get("kicad", {})
+    requested_paper = str(kicad_settings.get("paper", "auto"))
+    if requested_paper not in {"auto", "A4", "A3", "A2", "A1", "A0"}:
+        raise ValueError("kicad.paper must be auto or one of A4, A3, A2, A1, A0")
+    grid_origin = str(kicad_settings.get("grid_origin", "panel"))
+    if grid_origin not in {"panel", "page"}:
+        raise ValueError("kicad.grid_origin must be panel or page")
+    panel_origin = kicad_settings.get("panel_origin", {})
+    for axis_name in ("x_mm", "y_mm"):
+        if axis_name in panel_origin and to_decimal(panel_origin[axis_name]) < 0:
+            raise ValueError(f"kicad.panel_origin.{axis_name} must not be negative")
+
     font_id = panel.style.get("font_id", "default")
     if font_id not in panel.fonts:
         raise ValueError(f"unknown style.font_id {font_id!r}")

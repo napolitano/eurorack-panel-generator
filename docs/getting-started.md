@@ -19,7 +19,9 @@ For PCB manufacturing export:
 - KiCad 10.x with `kicad-cli` available on `PATH`.
 
 The Drift example expects Ubuntu Medium. On Ubuntu CI hosts the repository installs
-`fonts-ubuntu-classic` explicitly.
+`fonts-ubuntu-classic` explicitly. On Windows and macOS, panelgen discovers installed TTF/OTF fonts
+without requiring `fontconfig`. If Ubuntu Medium is not installed, configure `fonts.<id>.file` with an
+exact font file path before building.
 
 ## 2. Run directly from source
 
@@ -78,9 +80,10 @@ Installed CLI equivalent:
 panelgen validate --panel frontpanel/panel.yaml
 ```
 
-Validation checks the panel format, actual dimensions, font registry, mechanical containment and
-collisions, jack semantics, output backing, connection references and generated-file licensing
-settings.
+Validation checks the panel format, actual dimensions, the exact render font, mechanical containment
+and collisions, jack semantics, output backing, connection references and generated-file licensing
+settings. It prints the resolved font file so host-specific font problems are caught before a full
+variant build starts.
 
 ## 5. Generate the Drift example
 

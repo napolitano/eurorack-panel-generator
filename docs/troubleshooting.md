@@ -44,15 +44,40 @@ all ZIP destinations before any KiCad invocation.
 
 ## Font substitution or missing font
 
-Install the family requested by `style.font_id`, or configure an exact legally usable font file.
+Panelgen requires the exact font face because PDF output and inverse artwork use real glyph outlines.
+Silent substitution is deliberately rejected.
 
-Linux example:
+Panelgen resolves installed TTF/OTF fonts on Windows, macOS, and Linux. `fontconfig` is used when it is
+available, but it is **not required on Windows**. On Windows, panelgen also searches the system and
+per-user font locations.
+
+If the requested face is not installed, either install it or point the font registry entry at an exact
+font file:
+
+```yaml
+fonts:
+  ubuntu_medium:
+    family: Ubuntu
+    style: Medium
+    weight: 500
+    kicad_face: Ubuntu
+    file: fonts/Ubuntu-M.ttf
+```
+
+The path is resolved relative to `panel.yaml`. An absolute path is also valid for local testing. For
+long-term reproducibility, prefer a project-controlled font file only when its license permits that
+redistribution.
+
+Linux diagnostic example:
 
 ```bash
 fc-match 'Ubuntu:style=Medium'
 ```
 
-The KiCad environment must also see the requested family for editable KiCad text.
+On Windows, no `fc-match` installation is necessary. `panelgen validate` now resolves the production
+font as part of validation and prints the exact file it selected.
+
+The KiCad environment must also see the requested `kicad_face` for editable KiCad text.
 
 ## KiCad DRC fails on ENIG artwork
 

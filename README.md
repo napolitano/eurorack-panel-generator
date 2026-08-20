@@ -48,7 +48,7 @@ No original/template `.kicad_pcb` or `.kicad_pro` is required.
 - standard PCB and ENIG artwork variants;
 - 1:1 PDF/SVG print overlays and cut SVGs;
 - DXF machining plus separate vector artwork for metal fabrication;
-- exact registered fonts with no silent PDF/glyph substitution;
+- exact registered fonts with no silent PDF/glyph substitution and cross-platform system-font discovery;
 - true inverse output-jack backing with subtracted glyph geometry;
 - semantic input/output jack → control relationships;
 - Bézier, rounded-orthogonal and `wurly` connection paths;

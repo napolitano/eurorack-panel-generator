@@ -5,6 +5,7 @@ from decimal import Decimal
 from pathlib import Path
 import subprocess
 import yaml
+import pytest
 
 from eurorack_panelgen.cli import build
 from eurorack_panelgen.kicad import render_board, render_project
@@ -30,7 +31,13 @@ TEST_FONT = _test_font()
 
 def _panel_yaml_with_test_font(tmp_path: Path) -> Path:
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
-    data["fonts"]["ubuntu_medium"]["file"] = str(TEST_FONT)
+    data["fonts"]["ubuntu_medium"].update({
+        "family": "DejaVu Sans",
+        "style": "Book",
+        "weight": 400,
+        "kicad_face": "Ubuntu",
+        "file": str(TEST_FONT),
+    })
     target = tmp_path / "panel-with-test-font.yaml"
     target.write_text(yaml.safe_dump(data, sort_keys=False))
     return target
@@ -73,11 +80,15 @@ def test_rendered_board_reproduces_yaml_mechanics(tmp_path):
     board_text = out.read_text()
     assert '(generator_version "0.1.0.dev0")' in board_text
     rect, circles = _edge_geometry(board_text)
-    assert rect == (D("0"), D("0"), D("20"), D("128.5"))
+    origin_x = D(panel.raw["kicad"]["panel_origin"]["x_mm"])
+    origin_y = D(panel.raw["kicad"]["panel_origin"]["y_mm"])
+    assert rect == (origin_x, origin_y, origin_x + D("20"), origin_y + D("128.5"))
+    assert "(grid_origin 20 20)" in board_text
+    assert '(paper "A4")' in board_text
     assert len(circles) == len(panel.elements) == 9
     actual = []
     for cx, cy, ex, ey in circles:
-        actual.append((cx, cy, (ex - cx) * 2))
+        actual.append((cx - origin_x, cy - origin_y, (ex - cx) * 2))
     expected = [(e.x_mm, e.y_mm, e.diameter_mm) for e in panel.elements]
     assert actual == expected
 
@@ -192,17 +203,64 @@ def test_enig_copper_curves_respect_mechanical_edge_clearance(tmp_path):
         px, py = x1 + t * dx, y1 + t * dy
         return math.hypot(cx - px, cy - py)
 
+    origin_x = float(panel.raw["kicad"]["panel_origin"]["x_mm"])
+    origin_y = float(panel.raw["kicad"]["panel_origin"]["y_mm"])
     for vals in lines:
         x1, y1, x2, y2 = map(float, vals)
         for e in panel.elements:
             required = float(e.diameter_mm) / 2 + clearance + half_width
-            assert segment_distance(float(e.x_mm), float(e.y_mm), x1, y1, x2, y2) >= required - 0.0002
+            assert segment_distance(
+                float(e.x_mm) + origin_x,
+                float(e.y_mm) + origin_y,
+                x1,
+                y1,
+                x2,
+                y2,
+            ) >= required - 0.0002
 
 
 def test_4hp_width_is_derived_from_published_3u_profile():
     panel = load_panel(EXAMPLE / "panel.yaml")
     assert panel.hp == 4
     assert panel.width_mm == D("20.0000")
+
+
+def test_kicad_sheet_origin_and_grid_origin_are_configurable(tmp_path):
+    data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
+    data["kicad"]["panel_origin"] = {"x_mm": "30.0000", "y_mm": "25.0000"}
+    data["kicad"]["paper"] = "A3"
+    data["fonts"]["ubuntu_medium"].update({
+        "family": "DejaVu Sans",
+        "style": "Book",
+        "weight": 400,
+        "file": str(TEST_FONT),
+    })
+    target = tmp_path / "panel.yaml"
+    target.write_text(yaml.safe_dump(data, sort_keys=False))
+    panel = load_panel(target)
+    variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
+    board = tmp_path / "placed.kicad_pcb"
+    render_board(panel, "classic", "Perlin", variant, board)
+    text = board.read_text()
+    assert '(paper "A3")' in text
+    assert '(grid_origin 30 25)' in text
+    rect, _ = _edge_geometry(text)
+    assert rect == (D("30"), D("25"), D("50"), D("153.5"))
+
+
+def test_kicad_explicit_sheet_rejects_panel_that_does_not_fit(tmp_path):
+    import pytest
+
+    data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
+    data["panel"]["hp"] = 84
+    data["panel"]["width_mm"] = "426.0000"
+    data["kicad"]["paper"] = "A4"
+    target = tmp_path / "too-wide.yaml"
+    target.write_text(yaml.safe_dump(data, sort_keys=False))
+    panel = load_panel(target)
+    variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
+    with pytest.raises(ValueError, match="does not fit on requested KiCad A4 sheet"):
+        render_board(panel, "classic", "Perlin", variant, tmp_path / "too-wide.kicad_pcb")
 
 
 def test_unprofiled_hp_requires_explicit_width(tmp_path):
@@ -537,13 +595,15 @@ def test_variant_loader_rejects_missing_duplicate_and_escape_paths(tmp_path):
         _variant_output_dir(tmp_path, {"id": "bad", "output_dir": "../escape"})
 
 
-def test_cli_validate_and_version(capsys):
+def test_cli_validate_and_version(tmp_path, capsys):
     import pytest
 
     from eurorack_panelgen.cli import main
 
-    main(["validate", "--panel", str(EXAMPLE / "panel.yaml")])
-    assert "drift: valid (20.0000 x 128.5000 mm)" in capsys.readouterr().out
+    main(["validate", "--panel", str(_panel_yaml_with_test_font(tmp_path))])
+    validate_output = capsys.readouterr().out
+    assert "drift: valid (20.0000 x 128.5000 mm)" in validate_output
+    assert "font:" in validate_output
 
     with pytest.raises(SystemExit) as exc:
         main(["--version"])
@@ -567,6 +627,24 @@ def test_font_file_override_and_missing_file(tmp_path):
     with pytest.raises(RuntimeError, match="configured font file does not exist"):
         resolve_font_file(bad)
 
+
+
+def test_exact_font_matching_uses_font_metadata():
+    from eurorack_panelgen.fonts import _font_file_matches
+
+    assert _font_file_matches(TEST_FONT, "DejaVu Sans", "Book", 400)
+    assert not _font_file_matches(TEST_FONT, "Ubuntu", "Medium", 500)
+
+
+def test_system_font_resolution_does_not_require_fontconfig(monkeypatch):
+    from eurorack_panelgen import fonts
+
+    fonts._exact_system_font_match.cache_clear()
+    monkeypatch.setattr(fonts, "_fontconfig_match", lambda *args: None)
+    monkeypatch.setattr(fonts, "_candidate_system_font_files", lambda: [TEST_FONT])
+    resolved = fonts._exact_system_font_match("DejaVu Sans", "Book", 400)
+    assert resolved == TEST_FONT.resolve()
+    fonts._exact_system_font_match.cache_clear()
 
 def test_connection_routes_support_bezier_rounded_wurly_and_line_styles(tmp_path):
     from eurorack_panelgen.connections import resolve_connections
@@ -601,7 +679,12 @@ def test_connection_routes_support_bezier_rounded_wurly_and_line_styles(tmp_path
         "semantic": "accent",
     }
     panel_path = tmp_path / "connections.yaml"
-    data["fonts"]["ubuntu_medium"]["file"] = str(TEST_FONT)
+    data["fonts"]["ubuntu_medium"].update({
+        "family": "DejaVu Sans",
+        "style": "Book",
+        "weight": 400,
+        "file": str(TEST_FONT),
+    })
     panel_path.write_text(yaml.safe_dump(data, sort_keys=False))
     panel = load_panel(panel_path)
     connections = resolve_connections(panel)
@@ -656,9 +739,10 @@ def test_generated_board_contains_top_aligned_provenance_on_user_comments(tmp_pa
     assert 'Source template: frontpanel/panel.yaml' in board_text
     assert 'License: CC-BY-NC-4.0' in board_text
     assert 'MOQ exception:' in board_text
-    # Drift is 20 mm wide; the left-aligned provenance block begins 5 mm to its right.
-    assert '(at 25 0)' in board_text
+    # Drift starts at (20,20); provenance begins 5 mm to the right of the 20 mm panel.
+    assert '(at 45 20)' in board_text
     assert '(justify left top)' in board_text
+    assert '(grid_origin 20 20)' in board_text
 
 
 def test_generated_kicad_license_uses_cc_by_nc_with_narrow_moq_permission(tmp_path):
@@ -774,3 +858,55 @@ def test_gerber_tree_preflights_all_archive_collisions(tmp_path, monkeypatch):
     with pytest.raises(FileExistsError, match="output file already exists"):
         manufacturing.export_tree_gerbers(tmp_path, timestamp=timestamp)
     assert called == []
+
+
+def test_font_platform_discovery_helpers(monkeypatch, tmp_path):
+    from eurorack_panelgen import fonts
+
+    assert fonts._normalize_name("Ubuntu-Medium") == "ubuntu medium"
+    assert fonts._windows_registry_font_files() == []
+
+    monkeypatch.setattr(fonts.platform, "system", lambda: "Windows")
+    monkeypatch.setenv("WINDIR", str(tmp_path / "Windows"))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+    windows_dirs = fonts._platform_font_directories()
+    assert windows_dirs[0].name == "Fonts"
+    assert "Microsoft" in str(windows_dirs[1])
+
+    monkeypatch.setattr(fonts.platform, "system", lambda: "Darwin")
+    mac_dirs = fonts._platform_font_directories()
+    assert Path("/System/Library/Fonts") in mac_dirs
+
+    monkeypatch.setattr(fonts.platform, "system", lambda: "Linux")
+    linux_dirs = fonts._platform_font_directories()
+    assert Path("/usr/share/fonts") in linux_dirs
+
+
+def test_fontconfig_and_system_scan_resolve_exact_installed_face(monkeypatch):
+    from eurorack_panelgen import fonts
+
+    direct = fonts._fontconfig_match("DejaVu Sans", "Book", 400)
+    assert direct == TEST_FONT.resolve()
+
+    candidates = fonts._candidate_system_font_files()
+    assert TEST_FONT.resolve() in candidates
+
+    fonts._exact_system_font_match.cache_clear()
+    monkeypatch.setattr(fonts, "_fontconfig_match", lambda *args: None)
+    monkeypatch.setattr(fonts, "_candidate_system_font_files", lambda: [])
+    monkeypatch.setattr(fonts.platform, "system", lambda: "TestOS")
+    with pytest.raises(RuntimeError, match="cannot be resolved on TestOS"):
+        fonts._exact_system_font_match("Missing Family", "Regular", 400)
+    fonts._exact_system_font_match.cache_clear()
+
+
+def test_configured_font_file_rejects_wrong_face(tmp_path):
+    from eurorack_panelgen.fonts import resolve_font_file
+
+    data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
+    data["fonts"]["ubuntu_medium"]["file"] = str(TEST_FONT)
+    target = tmp_path / "wrong-font.yaml"
+    target.write_text(yaml.safe_dump(data, sort_keys=False))
+    panel = load_panel(target)
+    with pytest.raises(RuntimeError, match="does not match"):
+        resolve_font_file(panel)

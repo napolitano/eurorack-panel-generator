@@ -3,149 +3,342 @@
   "$id": "https://raw.githubusercontent.com/napolitano/eurorack-panel-generator/main/schema/eurorack-panel-v1.schema.json",
   "title": "Eurorack Panel Generator v1",
   "type": "object",
-  "required": ["schema", "panel", "fonts", "style", "elements"],
+  "required": [
+    "schema",
+    "panel",
+    "fonts",
+    "style",
+    "elements"
+  ],
   "properties": {
-    "schema": {"const": "eurorack-panel/v1"},
+    "schema": {
+      "const": "eurorack-panel/v1"
+    },
     "panel": {
       "type": "object",
-      "required": ["id", "name", "format", "hp", "height_mm", "thickness_mm"],
+      "required": [
+        "id",
+        "name",
+        "format",
+        "hp",
+        "height_mm",
+        "thickness_mm"
+      ],
       "properties": {
-        "id": {"type": "string", "minLength": 1},
-        "name": {"type": "string", "minLength": 1},
-        "format": {"const": "eurorack-3u"},
-        "hp": {"type": "integer", "minimum": 1, "maximum": 84},
-        "width_mm": {"$ref": "#/$defs/mm"},
-        "height_mm": {"$ref": "#/$defs/mm"},
-        "thickness_mm": {"$ref": "#/$defs/mm"}
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "const": "eurorack-3u"
+        },
+        "hp": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 84
+        },
+        "width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "height_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "thickness_mm": {
+          "$ref": "#/$defs/mm"
+        }
       },
       "additionalProperties": false
     },
     "fonts": {
       "type": "object",
       "minProperties": 1,
-      "additionalProperties": {"$ref": "#/$defs/font"}
+      "additionalProperties": {
+        "$ref": "#/$defs/font"
+      }
     },
-    "identity": {"$ref": "#/$defs/identity"},
-    "style": {"$ref": "#/$defs/style"},
-    "generated_files_license": {"$ref": "#/$defs/generatedLicense"},
+    "identity": {
+      "$ref": "#/$defs/identity"
+    },
+    "style": {
+      "$ref": "#/$defs/style"
+    },
+    "generated_files_license": {
+      "$ref": "#/$defs/generatedLicense"
+    },
     "elements": {
       "type": "array",
       "minItems": 1,
-      "items": {"$ref": "#/$defs/element"}
+      "items": {
+        "$ref": "#/$defs/element"
+      }
     },
     "artwork": {
       "type": "array",
-      "items": {"$ref": "#/$defs/artwork"}
+      "items": {
+        "$ref": "#/$defs/artwork"
+      }
+    },
+    "kicad": {
+      "$ref": "#/$defs/kicad"
     }
   },
   "additionalProperties": false,
   "$defs": {
     "mm": {
       "oneOf": [
-        {"type": "number"},
-        {"type": "string", "pattern": "^-?[0-9]+(?:\\.[0-9]{1,6})?$"}
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^-?[0-9]+(?:\\.[0-9]{1,6})?$"
+        }
       ]
     },
     "point": {
       "type": "array",
       "minItems": 2,
       "maxItems": 2,
-      "items": {"$ref": "#/$defs/mm"}
+      "items": {
+        "$ref": "#/$defs/mm"
+      }
     },
     "font": {
       "type": "object",
       "properties": {
-        "family": {"type": "string", "minLength": 1},
-        "style": {"type": "string", "minLength": 1},
-        "weight": {"type": "integer", "minimum": 1, "maximum": 1000},
-        "kicad_face": {"type": "string", "minLength": 1},
-        "file": {"type": "string", "minLength": 1}
+        "family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "style": {
+          "type": "string",
+          "minLength": 1
+        },
+        "weight": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "kicad_face": {
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1
+        }
       },
       "anyOf": [
-        {"required": ["family"]},
-        {"required": ["kicad_face"]}
+        {
+          "required": [
+            "family"
+          ]
+        },
+        {
+          "required": [
+            "kicad_face"
+          ]
+        }
       ],
       "additionalProperties": false
     },
     "identityEntry": {
       "type": "object",
       "properties": {
-        "x_mm": {"$ref": "#/$defs/mm"},
-        "y_mm": {"$ref": "#/$defs/mm"},
-        "anchor": {"enum": ["baseline", "center"]}
+        "x_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "y_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "anchor": {
+          "enum": [
+            "baseline",
+            "center"
+          ]
+        }
       },
       "additionalProperties": false
     },
     "identity": {
       "type": "object",
       "properties": {
-        "module": {"$ref": "#/$defs/identityEntry"},
-        "algorithm": {"$ref": "#/$defs/identityEntry"}
+        "module": {
+          "$ref": "#/$defs/identityEntry"
+        },
+        "algorithm": {
+          "$ref": "#/$defs/identityEntry"
+        }
       },
       "additionalProperties": false
     },
     "style": {
       "type": "object",
-      "required": ["font_id", "title_size_mm", "algorithm_size_mm", "label_size_mm", "silk_thickness_mm"],
+      "required": [
+        "font_id",
+        "title_size_mm",
+        "algorithm_size_mm",
+        "label_size_mm",
+        "silk_thickness_mm"
+      ],
       "properties": {
-        "font_id": {"type": "string", "minLength": 1},
-        "title_size_mm": {"$ref": "#/$defs/mm"},
-        "algorithm_size_mm": {"$ref": "#/$defs/mm"},
-        "label_size_mm": {"$ref": "#/$defs/mm"},
-        "silk_thickness_mm": {"$ref": "#/$defs/mm"},
-        "link_width_mm": {"$ref": "#/$defs/mm"},
-        "enig_mask_expansion_mm": {"$ref": "#/$defs/mm"},
-        "copper_edge_clearance_mm": {"$ref": "#/$defs/mm"},
-        "potentiometer_label_baseline_gap_mm": {"$ref": "#/$defs/mm"},
-        "encoder_label_baseline_gap_mm": {"$ref": "#/$defs/mm"},
-        "jack_label_baseline_gap_mm": {"$ref": "#/$defs/mm"},
-        "generic_label_baseline_gap_mm": {"$ref": "#/$defs/mm"}
+        "font_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title_size_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "algorithm_size_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "label_size_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "silk_thickness_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "link_width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "enig_mask_expansion_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "copper_edge_clearance_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "potentiometer_label_baseline_gap_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "encoder_label_baseline_gap_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "jack_label_baseline_gap_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "generic_label_baseline_gap_mm": {
+          "$ref": "#/$defs/mm"
+        }
       },
       "additionalProperties": false
     },
     "label": {
       "type": "object",
-      "required": ["text"],
+      "required": [
+        "text"
+      ],
       "properties": {
-        "text": {"type": "string"},
-        "placement": {"enum": ["above", "below", "left", "right", "custom"]},
-        "offset_mm": {"$ref": "#/$defs/mm"},
-        "x_mm": {"$ref": "#/$defs/mm"},
-        "y_mm": {"$ref": "#/$defs/mm"}
+        "text": {
+          "type": "string"
+        },
+        "placement": {
+          "enum": [
+            "above",
+            "below",
+            "left",
+            "right",
+            "custom"
+          ]
+        },
+        "offset_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "x_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "y_mm": {
+          "$ref": "#/$defs/mm"
+        }
       },
       "additionalProperties": false
     },
     "background": {
       "type": "object",
-      "required": ["enabled"],
+      "required": [
+        "enabled"
+      ],
       "properties": {
-        "enabled": {"type": "boolean"},
-        "width_mm": {"$ref": "#/$defs/mm"},
-        "height_mm": {"$ref": "#/$defs/mm"},
-        "radius_mm": {"$ref": "#/$defs/mm"},
-        "top_padding_mm": {"$ref": "#/$defs/mm"},
-        "hole_clearance_mm": {"$ref": "#/$defs/mm"}
+        "enabled": {
+          "type": "boolean"
+        },
+        "width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "height_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "radius_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "top_padding_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "hole_clearance_mm": {
+          "$ref": "#/$defs/mm"
+        }
       },
       "additionalProperties": false
     },
     "connection": {
       "type": "object",
-      "required": ["control"],
+      "required": [
+        "control"
+      ],
       "properties": {
-        "control": {"type": "string", "minLength": 1},
-        "path": {"enum": ["bezier", "rounded", "wurly"]},
-        "width_mm": {"$ref": "#/$defs/mm"},
-        "style": {"enum": ["solid", "dashed", "dotted"]},
-        "semantic": {"enum": ["primary", "accent"]},
-        "corner_radius_mm": {"$ref": "#/$defs/mm"},
-        "amplitude_mm": {"$ref": "#/$defs/mm"},
-        "waves": {"type": "integer", "minimum": 1},
+        "control": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "enum": [
+            "bezier",
+            "rounded",
+            "wurly"
+          ]
+        },
+        "width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        },
+        "semantic": {
+          "enum": [
+            "primary",
+            "accent"
+          ]
+        },
+        "corner_radius_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "amplitude_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "waves": {
+          "type": "integer",
+          "minimum": 1
+        },
         "bezier": {
           "type": "object",
           "properties": {
-            "control_handle_mm": {"$ref": "#/$defs/point"},
-            "jack_handle_mm": {"$ref": "#/$defs/point"},
-            "segments": {"type": "integer", "minimum": 4}
+            "control_handle_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "jack_handle_mm": {
+              "$ref": "#/$defs/point"
+            },
+            "segments": {
+              "type": "integer",
+              "minimum": 4
+            }
           },
           "additionalProperties": false
         }
@@ -154,38 +347,100 @@
     },
     "element": {
       "type": "object",
-      "required": ["id", "type", "x_mm", "y_mm", "diameter_mm"],
+      "required": [
+        "id",
+        "type",
+        "x_mm",
+        "y_mm",
+        "diameter_mm"
+      ],
       "properties": {
-        "id": {"type": "string", "minLength": 1},
-        "type": {
-          "enum": ["mounting_hole", "potentiometer", "encoder", "jack", "led", "button", "switch", "hole"]
+        "id": {
+          "type": "string",
+          "minLength": 1
         },
-        "x_mm": {"$ref": "#/$defs/mm"},
-        "y_mm": {"$ref": "#/$defs/mm"},
-        "diameter_mm": {"$ref": "#/$defs/mm"},
-        "cap_diameter_mm": {"$ref": "#/$defs/mm"},
-        "direction": {"enum": ["input", "output"]},
-        "label": {"$ref": "#/$defs/label"},
-        "background": {"$ref": "#/$defs/background"},
-        "connection": {"$ref": "#/$defs/connection"},
-        "scale": {"type": "object"}
+        "type": {
+          "enum": [
+            "mounting_hole",
+            "potentiometer",
+            "encoder",
+            "jack",
+            "led",
+            "button",
+            "switch",
+            "hole"
+          ]
+        },
+        "x_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "y_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "diameter_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "cap_diameter_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "direction": {
+          "enum": [
+            "input",
+            "output"
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/label"
+        },
+        "background": {
+          "$ref": "#/$defs/background"
+        },
+        "connection": {
+          "$ref": "#/$defs/connection"
+        },
+        "scale": {
+          "type": "object"
+        }
       },
       "additionalProperties": false
     },
     "artwork": {
       "type": "object",
-      "required": ["id", "type"],
+      "required": [
+        "id",
+        "type"
+      ],
       "properties": {
-        "id": {"type": "string", "minLength": 1},
-        "type": {"const": "bezier"},
-        "semantic": {"enum": ["primary", "accent"]},
-        "width_mm": {"$ref": "#/$defs/mm"},
-        "style": {"enum": ["solid", "dashed", "dotted"]},
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "const": "bezier"
+        },
+        "semantic": {
+          "enum": [
+            "primary",
+            "accent"
+          ]
+        },
+        "width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "style": {
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        },
         "points": {
           "type": "array",
           "minItems": 4,
           "maxItems": 4,
-          "items": {"$ref": "#/$defs/point"}
+          "items": {
+            "$ref": "#/$defs/point"
+          }
         }
       },
       "additionalProperties": false
@@ -193,17 +448,67 @@
     "generatedLicense": {
       "type": "object",
       "properties": {
-        "license_id": {"const": "CC-BY-NC-4.0"},
-        "license_name": {"type": "string", "minLength": 1},
-        "license_url": {"type": "string", "format": "uri"},
-        "copyright_holder": {"type": "string", "minLength": 1},
+        "license_id": {
+          "const": "CC-BY-NC-4.0"
+        },
+        "license_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license_url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "copyright_holder": {
+          "type": "string",
+          "minLength": 1
+        },
         "minimum_order_exception": {
           "type": "object",
           "properties": {
-            "enabled": {"type": "boolean"},
-            "batches_per_calendar_year": {"type": "integer", "minimum": 1}
+            "enabled": {
+              "type": "boolean"
+            },
+            "batches_per_calendar_year": {
+              "type": "integer",
+              "minimum": 1
+            }
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "kicad": {
+      "type": "object",
+      "properties": {
+        "paper": {
+          "enum": [
+            "auto",
+            "A4",
+            "A3",
+            "A2",
+            "A1",
+            "A0"
+          ]
+        },
+        "panel_origin": {
+          "type": "object",
+          "properties": {
+            "x_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "y_mm": {
+              "$ref": "#/$defs/mm"
+            }
+          },
+          "additionalProperties": false
+        },
+        "grid_origin": {
+          "enum": [
+            "panel",
+            "page"
+          ]
         }
       },
       "additionalProperties": false

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Iterable
 
 from . import __version__
+from .fonts import resolve_font_file
 from .generation import generated_license_document, make_generation_metadata
 from .kicad import render_board, render_project
 from .manufacturing import export_tree_gerbers
@@ -395,7 +396,11 @@ def main(argv: list[str] | None = None) -> None:
         )
     elif arguments.command == "validate":
         panel = load_panel(arguments.panel)
-        print(f"{panel.id}: valid ({panel.width_mm} x {panel.height_mm} mm)")
+        font_path = resolve_font_file(panel)
+        print(
+            f"{panel.id}: valid ({panel.width_mm} x {panel.height_mm} mm); "
+            f"font: {font_path}"
+        )
     elif arguments.command == "export-gerbers":
         for archive in export_tree_gerbers(arguments.root, force=arguments.force):
             print(archive)
