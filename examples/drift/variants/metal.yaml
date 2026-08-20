@@ -1,0 +1,5 @@
+id: metal
+kind: metal
+output_dir: metal
+outputs: [machining_dxf, artwork_svg]
+units: mm

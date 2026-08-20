@@ -1,0 +1,55 @@
+name: Feature request
+description: Propose a new Eurorack panel, schema, renderer, or manufacturing capability.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Eurorack use case
+      description: What concrete panel-development problem should this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Describe the smallest useful behavior or YAML contract.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Panel schema / element semantics
+        - KiCad generation
+        - Standard PCB manufacturing
+        - ENIG artwork
+        - Overlay / print output
+        - Metal fabrication output
+        - CI / integration
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example syntax or output
+      description: Optional YAML or file-tree example.
+      render: yaml
+  - type: textarea
+    id: compatibility
+    attributes:
+      label: Compatibility / manufacturing considerations
+      description: Could this alter existing geometry, generated files, layer mapping, or schema meaning?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues and documentation for this capability.
+          required: true
+        - label: This request is specifically relevant to Eurorack front-panel generation.
+          required: true

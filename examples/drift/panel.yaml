@@ -1,0 +1,127 @@
+schema: eurorack-panel/v1
+panel:
+  id: drift
+  name: Drift
+  format: eurorack-3u
+  hp: 4
+  height_mm: "128.5000"
+  thickness_mm: "1.6000"
+
+fonts:
+  ubuntu_medium:
+    family: "Ubuntu"
+    style: "Medium"
+    weight: 500
+    kicad_face: "Ubuntu"
+
+identity:
+  # The original 4 HP Drift generator places the module title at x=10 mm,
+  # baseline y=10 mm. The algorithm replaces the former Free Modular logo
+  # in the lower identity area.
+  module:
+    x_mm: "10.0000"
+    y_mm: "10.0000"
+    anchor: baseline
+  algorithm:
+    x_mm: "10.0000"
+    y_mm: "121.0000"
+    anchor: baseline
+
+style:
+  font_id: ubuntu_medium
+  title_size_mm: "4.6000"
+  algorithm_size_mm: "3.0000"
+  label_size_mm: "2.1000"
+  silk_thickness_mm: "0.3000"
+  link_width_mm: "0.6000"
+  enig_mask_expansion_mm: "0.0000"
+  copper_edge_clearance_mm: "0.5000"
+  potentiometer_label_baseline_gap_mm: "4.3500"
+  encoder_label_baseline_gap_mm: "4.3500"
+  jack_label_baseline_gap_mm: "4.8500"
+  generic_label_baseline_gap_mm: "2.0000"
+
+# Coordinates are relative to the physical upper-left panel corner.
+# All circular mechanical elements are specified by center and diameter.
+elements:
+  - { id: rack_top, type: mounting_hole, x_mm: "7.4600", y_mm: "3.0000", diameter_mm: "3.4000" }
+  - { id: rack_bottom, type: mounting_hole, x_mm: "7.4600", y_mm: "125.5000", diameter_mm: "3.4000" }
+
+  - id: speed
+    type: potentiometer
+    x_mm: "10.0000"
+    y_mm: "20.6200"
+    diameter_mm: "7.3000"
+    cap_diameter_mm: "14.3000"
+    label: { text: Speed, placement: below }
+
+  - id: texture
+    type: potentiometer
+    x_mm: "10.0000"
+    y_mm: "43.4800"
+    diameter_mm: "7.3000"
+    cap_diameter_mm: "14.3000"
+    label: { text: Texture, placement: below }
+
+  - id: atten
+    type: potentiometer
+    x_mm: "10.0000"
+    y_mm: "66.3400"
+    diameter_mm: "7.3000"
+    cap_diameter_mm: "14.3000"
+    label: { text: Atten, placement: below }
+
+  - id: speed_cv
+    type: jack
+    direction: input
+    x_mm: "4.9200"
+    y_mm: "89.2000"
+    diameter_mm: "6.3000"
+
+  - id: texture_cv
+    type: jack
+    direction: input
+    x_mm: "15.0800"
+    y_mm: "89.2000"
+    diameter_mm: "6.3000"
+
+  - id: output
+    type: jack
+    direction: output
+    x_mm: "15.0800"
+    y_mm: "104.4400"
+    diameter_mm: "6.3000"
+    label: { text: Out, placement: below }
+    background:
+      enabled: true
+      width_mm: "9.3000"
+      height_mm: "15.0000"
+      radius_mm: "1.5000"
+      top_padding_mm: "1.5000"
+      hole_clearance_mm: "0.3500"
+
+  - id: status_led
+    type: led
+    x_mm: "4.9200"
+    y_mm: "104.4400"
+    diameter_mm: "5.0000"
+
+artwork:
+  - id: speed_link
+    type: bezier
+    semantic: accent
+    width_mm: "0.6000"
+    points:
+      - ["10.0000", "20.6200"]
+      - ["-5.0000", "35.6200"]
+      - ["4.9200", "49.2000"]
+      - ["4.9200", "89.2000"]
+  - id: texture_link
+    type: bezier
+    semantic: accent
+    width_mm: "0.6000"
+    points:
+      - ["10.0000", "43.4800"]
+      - ["25.0000", "58.4800"]
+      - ["15.0800", "49.2000"]
+      - ["15.0800", "89.2000"]

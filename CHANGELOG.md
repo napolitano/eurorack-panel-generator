@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The project is **unreleased**. There are no stable releases or compatibility guarantees yet. The
+first public release is currently targeted at `0.1.0`.
+
+## [Unreleased]
+
+### Added
+
+- YAML as the sole source of truth for Eurorack panel geometry.
+- Fresh KiCad `.kicad_pcb` and `.kicad_pro` generation without template boards.
+- Standard PCB, ENIG PCB, 1:1 overlay, and metal-fabrication output variants.
+- Dynamic algorithm × manufacturing-variant build matrices.
+- Exact font selection with explicit refusal of silent font substitution.
+- True negative output-jack artwork with glyph and jack clearances subtracted from the backing.
+- Managed output ownership for safe use inside host repositories.
+- Git-submodule integration and caller-selected output directories.
+- Drift as a self-contained regression example with 28 algorithms across seven banks.
+- Repository CI, CodeQL scanning, Dependabot, contribution templates, and generated GitHub Wiki.
+- Comprehensive user, schema, manufacturing, integration, and contributor documentation.
+
+### Changed
+
+- Package version is now `0.1.0.dev0` to make the unreleased status explicit.
+- Documentation under `docs/` is canonical; the GitHub Wiki is generated from it.
+- The repository no longer carries or requires original Drift KiCad files.
+
+### Fixed
+
+- Restored the Drift module title to the original upper title zone and moved algorithm names to the
+  former lower logo area.
+- Drift typography uses Ubuntu Medium consistently.
+- ENIG mask artwork no longer adds an unintended design-side halo around copper artwork.
+- Output-jack backing matches the original inverse-artwork treatment rather than positive text over
+  a filled block.

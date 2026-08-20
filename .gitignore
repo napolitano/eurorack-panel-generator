@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Packaging
+build/
+dist/
+
+# Generated documentation
+.wiki-build/
+.wiki-repo/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

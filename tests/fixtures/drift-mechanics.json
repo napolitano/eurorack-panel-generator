@@ -1,0 +1,18 @@
+{
+  "panel": {
+    "width_mm": "20.0000",
+    "height_mm": "128.5000",
+    "thickness_mm": "1.6000"
+  },
+  "elements": [
+    {"id": "rack_top", "x_mm": "7.4600", "y_mm": "3.0000", "diameter_mm": "3.4000"},
+    {"id": "speed", "x_mm": "10.0000", "y_mm": "20.6200", "diameter_mm": "7.3000"},
+    {"id": "texture", "x_mm": "10.0000", "y_mm": "43.4800", "diameter_mm": "7.3000"},
+    {"id": "atten", "x_mm": "10.0000", "y_mm": "66.3400", "diameter_mm": "7.3000"},
+    {"id": "speed_cv", "x_mm": "4.9200", "y_mm": "89.2000", "diameter_mm": "6.3000"},
+    {"id": "texture_cv", "x_mm": "15.0800", "y_mm": "89.2000", "diameter_mm": "6.3000"},
+    {"id": "status_led", "x_mm": "4.9200", "y_mm": "104.4400", "diameter_mm": "5.0000"},
+    {"id": "output", "x_mm": "15.0800", "y_mm": "104.4400", "diameter_mm": "6.3000"},
+    {"id": "rack_bottom", "x_mm": "7.4600", "y_mm": "125.5000", "diameter_mm": "3.4000"}
+  ]
+}

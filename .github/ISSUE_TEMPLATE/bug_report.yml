@@ -1,0 +1,84 @@
+name: Bug report
+description: Report incorrect generation, validation, CLI behavior, or manufacturing output.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a reproducible problem. Do not include security-sensitive information here; use SECURITY.md instead.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is wrong, in one or two precise sentences?
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Generator revision
+      description: Commit SHA or `panelgen --version` output.
+      placeholder: 0.1.0.dev0 / abcdef123456
+    validations:
+      required: true
+  - type: input
+    id: python
+    attributes:
+      label: Python version
+      placeholder: Python 3.14.0
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: Windows 11 / Ubuntu 24.04 / macOS 15
+    validations:
+      required: true
+  - type: input
+    id: kicad
+    attributes:
+      label: KiCad version (if relevant)
+      placeholder: KiCad 10.0.5
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: Exact command used, with secrets removed.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: Minimal YAML or fixture
+      description: Provide the smallest input that reproduces the problem. Remove proprietary or sensitive data.
+      render: yaml
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / generated evidence
+      description: Error output, DRC report excerpt, or exact measured/generated coordinates.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues for this problem.
+          required: true
+        - label: I am not reporting a security vulnerability publicly.
+          required: true

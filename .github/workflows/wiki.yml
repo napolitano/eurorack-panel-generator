@@ -1,0 +1,71 @@
+name: Wiki sync
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "scripts/build_wiki.py"
+      - ".github/workflows/wiki.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki-sync
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    timeout-minutes: 10
+    name: Publish documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build managed wiki pages
+        run: python scripts/build_wiki.py --output .wiki-build
+      - name: Verify wiki credential
+        env:
+          WIKI_PUSH_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN }}
+        run: |
+          if [[ -z "$WIKI_PUSH_TOKEN" ]]; then
+            echo '::error::WIKI_PUSH_TOKEN is not configured. See docs/development.md#documentation-and-wiki.'
+            exit 2
+          fi
+      - name: Sync GitHub Wiki
+        env:
+          WIKI_PUSH_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN }}
+        run: |
+          set -Eeuo pipefail
+          WIKI_URL="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
+          AUTH="$(printf 'x-access-token:%s' "$WIKI_PUSH_TOKEN" | base64 -w0)"
+
+          if ! git -c "http.extraHeader=AUTHORIZATION: basic $AUTH" clone --quiet "$WIKI_URL" .wiki-repo; then
+            echo '::error::The GitHub Wiki repository is not cloneable. Enable Wiki and create its first page once in the GitHub UI, then verify WIKI_PUSH_TOKEN can access the .wiki.git remote.'
+            exit 2
+          fi
+
+          if [[ -f .wiki-repo/.panelgen-managed-pages ]]; then
+            while IFS= read -r page; do
+              [[ -n "$page" ]] && rm -f -- ".wiki-repo/$page"
+            done < .wiki-repo/.panelgen-managed-pages
+          fi
+
+          cp .wiki-build/*.md .wiki-repo/
+          cp .wiki-build/.panelgen-managed-pages .wiki-repo/
+
+          cd .wiki-repo
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+
+          if git diff --cached --quiet; then
+            echo 'Wiki is already current.'
+            exit 0
+          fi
+
+          git commit -m "docs: sync wiki from ${GITHUB_SHA:0:12}"
+          git -c "http.extraHeader=AUTHORIZATION: basic $AUTH" push origin HEAD
