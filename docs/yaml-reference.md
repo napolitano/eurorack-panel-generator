@@ -511,7 +511,7 @@ Current keys:
 
 | Key | Meaning |
 | --- | --- |
-| `license_id` | Currently exactly `CC-BY-NC-4.0`. |
+| `license_id` | `CC-BY-NC-4.0` or `CC-BY-NC-SA-4.0`. Use the license that you actually have the right to grant; imported or derived example content may require ShareAlike. |
 | `license_name` | Human-readable license name. |
 | `license_url` | Canonical license URL. |
 | `copyright_holder` | Holder named in generated `LICENSE-GENERATED.md`. |

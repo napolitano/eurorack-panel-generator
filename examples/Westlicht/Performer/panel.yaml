@@ -1,7 +1,7 @@
 schema: eurorack-panel/v1
 panel:
   id: performer
-  name: Performer
+  name: PER|FORMER
   format: eurorack-3u
   hp: 34
   width_mm: '172.5000'
@@ -10,8 +10,9 @@ panel:
 metadata:
   revision: Unreleased
   comments:
-  - Complex example derived from Westlicht Performer frontpanel.kicad_pcb
-  - Brand logo geometry intentionally excluded
+  - Complex declarative example derived from westlicht/performer-hardware frontpanel.kicad_pcb.
+  - Mechanical geometry is reconstructed from the original KiCad board; visible labels are native YAML text.
+  - The original westlicht logo/wordmark at the bottom is intentionally omitted.
 fonts:
   ubuntu_medium:
     family: Ubuntu
@@ -21,17 +22,21 @@ fonts:
 identity:
   module:
     x_mm: '86.2500'
-    y_mm: '8.0000'
+    y_mm: '5.9000'
     anchor: baseline
 style:
   font_id: ubuntu_medium
   title_size_mm: '4.0000'
   alternative_size_mm: '3.0000'
-  label_size_mm: '2.2000'
+  label_size_mm: '1.8000'
   silk_thickness_mm: '0.3000'
   link_width_mm: '0.5000'
   enig_mask_expansion_mm: '0.0000'
   copper_edge_clearance_mm: '0.5000'
+  potentiometer_label_baseline_gap_mm: '4.3500'
+  encoder_label_baseline_gap_mm: '4.3500'
+  jack_label_baseline_gap_mm: '4.8500'
+  generic_label_baseline_gap_mm: '2.0000'
 kicad:
   paper: auto
   panel_origin:
@@ -39,6 +44,518 @@ kicad:
     y_mm: '20.0000'
   grid_origin: panel
 elements:
+- id: play
+  type: button
+  x_mm: '12.7000'
+  y_mm: '74.2950'
+  diameter_mm: '5.1000'
+  label:
+    text: PLAY
+    placement: custom
+    x_mm: '6.8000'
+    y_mm: '74.8000'
+    size_mm: '2.0000'
+- id: tempo
+  type: button
+  x_mm: '25.4000'
+  y_mm: '74.2950'
+  diameter_mm: '5.1000'
+  label:
+    text: TEMP
+    placement: custom
+    x_mm: '19.5000'
+    y_mm: '74.8000'
+    size_mm: '2.0000'
+- id: pattern
+  type: button
+  x_mm: '12.7000'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: PATT
+    placement: custom
+    x_mm: '6.8000'
+    y_mm: '87.5000'
+    size_mm: '2.0000'
+- id: performance
+  type: button
+  x_mm: '25.4000'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: PERF
+    placement: custom
+    x_mm: '19.5000'
+    y_mm: '87.5000'
+    size_mm: '2.0000'
+- id: previous
+  type: button
+  x_mm: '12.7000'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: PREV
+    placement: custom
+    x_mm: '6.8000'
+    y_mm: '100.2000'
+    size_mm: '2.0000'
+- id: next
+  type: button
+  x_mm: '25.4000'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: NEXT
+    placement: custom
+    x_mm: '19.5000'
+    y_mm: '100.2000'
+    size_mm: '2.0000'
+- id: shift
+  type: button
+  x_mm: '12.7000'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: SHIFT
+    placement: custom
+    x_mm: '6.8000'
+    y_mm: '112.9000'
+    size_mm: '2.0000'
+- id: page
+  type: button
+  x_mm: '25.4000'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: PAGE
+    placement: custom
+    x_mm: '19.5000'
+    y_mm: '112.9000'
+    size_mm: '2.0000'
+- id: track_1
+  type: button
+  x_mm: '44.4500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T1
+    placement: custom
+    x_mm: '40.4500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_2
+  type: button
+  x_mm: '57.1500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T2
+    placement: custom
+    x_mm: '53.1500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_3
+  type: button
+  x_mm: '69.8500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T3
+    placement: custom
+    x_mm: '65.8500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_4
+  type: button
+  x_mm: '82.5500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T4
+    placement: custom
+    x_mm: '78.5500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_5
+  type: button
+  x_mm: '95.2500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T5
+    placement: custom
+    x_mm: '91.2500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_6
+  type: button
+  x_mm: '107.9500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T6
+    placement: custom
+    x_mm: '103.9500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_7
+  type: button
+  x_mm: '120.6500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T7
+    placement: custom
+    x_mm: '116.6500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: track_8
+  type: button
+  x_mm: '133.3500'
+  y_mm: '86.9950'
+  diameter_mm: '5.1000'
+  label:
+    text: T8
+    placement: custom
+    x_mm: '129.3500'
+    y_mm: '87.5450'
+    size_mm: '1.9000'
+- id: step_1
+  type: button
+  x_mm: '44.4500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S1
+    placement: custom
+    x_mm: '40.4500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_2
+  type: button
+  x_mm: '57.1500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S2
+    placement: custom
+    x_mm: '53.1500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_3
+  type: button
+  x_mm: '69.8500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S3
+    placement: custom
+    x_mm: '65.8500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_4
+  type: button
+  x_mm: '82.5500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S4
+    placement: custom
+    x_mm: '78.5500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_5
+  type: button
+  x_mm: '95.2500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S5
+    placement: custom
+    x_mm: '91.2500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_6
+  type: button
+  x_mm: '107.9500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S6
+    placement: custom
+    x_mm: '103.9500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_7
+  type: button
+  x_mm: '120.6500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S7
+    placement: custom
+    x_mm: '116.6500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_8
+  type: button
+  x_mm: '133.3500'
+  y_mm: '99.6950'
+  diameter_mm: '5.1000'
+  label:
+    text: S8
+    placement: custom
+    x_mm: '129.3500'
+    y_mm: '100.2450'
+    size_mm: '1.9000'
+- id: step_9
+  type: button
+  x_mm: '44.4500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S9
+    placement: custom
+    x_mm: '40.4500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_10
+  type: button
+  x_mm: '57.1500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S10
+    placement: custom
+    x_mm: '53.1500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_11
+  type: button
+  x_mm: '69.8500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S11
+    placement: custom
+    x_mm: '65.8500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_12
+  type: button
+  x_mm: '82.5500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S12
+    placement: custom
+    x_mm: '78.5500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_13
+  type: button
+  x_mm: '95.2500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S13
+    placement: custom
+    x_mm: '91.2500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_14
+  type: button
+  x_mm: '107.9500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S14
+    placement: custom
+    x_mm: '103.9500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_15
+  type: button
+  x_mm: '120.6500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S15
+    placement: custom
+    x_mm: '116.6500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: step_16
+  type: button
+  x_mm: '133.3500'
+  y_mm: '112.3950'
+  diameter_mm: '5.1000'
+  label:
+    text: S16
+    placement: custom
+    x_mm: '129.3500'
+    y_mm: '112.9450'
+    size_mm: '1.9000'
+- id: play_led
+  type: led
+  x_mm: '12.7000'
+  y_mm: '67.9450'
+  diameter_mm: '3.1000'
+- id: tempo_led
+  type: led
+  x_mm: '25.4000'
+  y_mm: '67.9450'
+  diameter_mm: '3.1000'
+- id: pattern_led
+  type: led
+  x_mm: '12.7000'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: performance_led
+  type: led
+  x_mm: '25.4000'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: previous_led
+  type: led
+  x_mm: '12.7000'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: next_led
+  type: led
+  x_mm: '25.4000'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: shift_led
+  type: led
+  x_mm: '12.7000'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: page_led
+  type: led
+  x_mm: '25.4000'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: track_1_led
+  type: led
+  x_mm: '44.4500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_2_led
+  type: led
+  x_mm: '57.1500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_3_led
+  type: led
+  x_mm: '69.8500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_4_led
+  type: led
+  x_mm: '82.5500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_5_led
+  type: led
+  x_mm: '95.2500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_6_led
+  type: led
+  x_mm: '107.9500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_7_led
+  type: led
+  x_mm: '120.6500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: track_8_led
+  type: led
+  x_mm: '133.3500'
+  y_mm: '80.6450'
+  diameter_mm: '3.1000'
+- id: step_1_led
+  type: led
+  x_mm: '44.4500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_2_led
+  type: led
+  x_mm: '57.1500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_3_led
+  type: led
+  x_mm: '69.8500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_4_led
+  type: led
+  x_mm: '82.5500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_5_led
+  type: led
+  x_mm: '95.2500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_6_led
+  type: led
+  x_mm: '107.9500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_7_led
+  type: led
+  x_mm: '120.6500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_8_led
+  type: led
+  x_mm: '133.3500'
+  y_mm: '93.3450'
+  diameter_mm: '3.1000'
+- id: step_9_led
+  type: led
+  x_mm: '44.4500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_10_led
+  type: led
+  x_mm: '57.1500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_11_led
+  type: led
+  x_mm: '69.8500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_12_led
+  type: led
+  x_mm: '82.5500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_13_led
+  type: led
+  x_mm: '95.2500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_14_led
+  type: led
+  x_mm: '107.9500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_15_led
+  type: led
+  x_mm: '120.6500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
+- id: step_16_led
+  type: led
+  x_mm: '133.3500'
+  y_mm: '106.0450'
+  diameter_mm: '3.1000'
 - id: encoder
   type: encoder
   x_mm: '31.7500'
@@ -52,48 +569,84 @@ elements:
   y_mm: '48.0750'
   width_mm: '82.0000'
   height_mm: '22.0000'
-- id: button_1
+- id: function_1
   type: button
   shape: rectangle
   x_mm: '55.2450'
   y_mm: '74.2950'
   width_mm: '10.0000'
   height_mm: '5.1000'
-- id: button_2
+  label:
+    text: F1
+    placement: custom
+    x_mm: '55.2450'
+    y_mm: '69.7000'
+    size_mm: '1.9000'
+- id: function_2
   type: button
   shape: rectangle
   x_mm: '70.4850'
   y_mm: '74.2950'
   width_mm: '10.0000'
   height_mm: '5.1000'
-- id: button_3
+  label:
+    text: F2
+    placement: custom
+    x_mm: '70.4850'
+    y_mm: '69.7000'
+    size_mm: '1.9000'
+- id: function_3
   type: button
   shape: rectangle
   x_mm: '85.7250'
   y_mm: '74.2950'
   width_mm: '10.0000'
   height_mm: '5.1000'
-- id: button_4
+  label:
+    text: F3
+    placement: custom
+    x_mm: '85.7250'
+    y_mm: '69.7000'
+    size_mm: '1.9000'
+- id: function_4
   type: button
   shape: rectangle
   x_mm: '100.9650'
   y_mm: '74.2950'
   width_mm: '10.0000'
   height_mm: '5.1000'
-- id: button_5
+  label:
+    text: F4
+    placement: custom
+    x_mm: '100.9650'
+    y_mm: '69.7000'
+    size_mm: '1.9000'
+- id: function_5
   type: button
   shape: rectangle
   x_mm: '116.2050'
   y_mm: '74.2950'
   width_mm: '10.0000'
   height_mm: '5.1000'
-- id: microsd
+  label:
+    text: F5
+    placement: custom
+    x_mm: '116.2050'
+    y_mm: '69.7000'
+    size_mm: '1.9000'
+- id: micro_sd
   type: connector
   shape: rectangle
   x_mm: '10.5600'
   y_mm: '24.4150'
   width_mm: '13.8000'
   height_mm: '2.4000'
+  label:
+    text: MICRO SD
+    placement: custom
+    x_mm: '10.5600'
+    y_mm: '28.2000'
+    size_mm: '1.7000'
 - id: usb
   type: connector
   shape: rectangle
@@ -101,41 +654,1189 @@ elements:
   y_mm: '16.8650'
   width_mm: '13.1000'
   height_mm: '6.2200'
+  label:
+    text: USB
+    placement: custom
+    x_mm: '10.1600'
+    y_mm: '9.7000'
+    size_mm: '1.7000'
+- id: midi_in
+  type: jack
+  x_mm: '25.4000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: MIDI IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: midi_out
+  type: jack
+  x_mm: '38.1000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: MIDI OUT
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: clock_in
+  type: jack
+  x_mm: '50.8000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: CLK IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: reset_in
+  type: jack
+  x_mm: '63.5000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: RST IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: clock_out
+  type: jack
+  x_mm: '76.2000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CLK OUT
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: reset_out
+  type: jack
+  x_mm: '88.9000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: RST OUT
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: cv1_in
+  type: jack
+  x_mm: '101.6000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: CV1 IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: cv2_in
+  type: jack
+  x_mm: '114.3000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: CV2 IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: cv3_in
+  type: jack
+  x_mm: '127.0000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: CV3 IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: cv4_in
+  type: jack
+  x_mm: '139.7000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: input
+  label:
+    text: CV4 IN
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: gate1
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE1
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: cv1
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '18.4150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV1
+    placement: below
+    offset_mm: '6.6000'
+    size_mm: '1.7000'
+- id: gate2
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '31.1150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE2
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv2
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '31.1150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV2
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate3
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '43.8150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE3
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv3
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '43.8150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV3
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate4
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '56.5150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE4
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv4
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '56.5150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV4
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate5
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '69.2150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE5
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv5
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '69.2150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV5
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate6
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '81.9150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE6
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv6
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '81.9150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV6
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate7
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '94.6150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE7
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv7
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '94.6150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV7
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: gate8
+  type: jack
+  x_mm: '152.4000'
+  y_mm: '107.3150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: GATE8
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: cv8
+  type: jack
+  x_mm: '165.1000'
+  y_mm: '107.3150'
+  diameter_mm: '6.1000'
+  direction: output
+  label:
+    text: CV8
+    placement: below
+    offset_mm: '6.2000'
+    size_mm: '1.7000'
+- id: internal_m2
+  type: hole
+  x_mm: '34.9250'
+  y_mm: '112.3950'
+  diameter_mm: '2.7000'
 - id: rack_top_left
   type: mounting_hole
   shape: slot
-  x_mm: '7.0000'
-  y_mm: '3.0000'
-  width_mm: '7.0000'
-  height_mm: '3.4000'
+  x_mm: '7.5000'
+  y_mm: '2.7700'
+  width_mm: '5.2000'
+  height_mm: '3.2000'
 - id: rack_bottom_left
   type: mounting_hole
   shape: slot
-  x_mm: '7.0000'
+  x_mm: '7.5000'
   y_mm: '125.2700'
-  width_mm: '7.0000'
-  height_mm: '3.4000'
+  width_mm: '5.2000'
+  height_mm: '3.2000'
 - id: rack_top_right
   type: mounting_hole
   shape: slot
-  x_mm: '165.5000'
-  y_mm: '3.0000'
-  width_mm: '7.0000'
-  height_mm: '3.4000'
+  x_mm: '164.9800'
+  y_mm: '2.7700'
+  width_mm: '5.2000'
+  height_mm: '3.2000'
 - id: rack_bottom_right
   type: mounting_hole
   shape: slot
-  x_mm: '165.5000'
+  x_mm: '164.9800'
   y_mm: '125.2700'
-  width_mm: '7.0000'
-  height_mm: '3.4000'
+  width_mm: '5.2000'
+  height_mm: '3.2000'
 artwork:
-- id: performer-silkscreen
+- id: header-line-left
+  type: line
+  semantic: primary
+  start:
+  - '2.0000'
+  - '6.9000'
+  end:
+  - '68.5000'
+  - '6.9000'
+  width_mm: '0.2500'
+  style: solid
+- id: header-line-right
+  type: line
+  semantic: primary
+  start:
+  - '104.0000'
+  - '6.9000'
+  end:
+  - '170.5000'
+  - '6.9000'
+  width_mm: '0.2500'
+  style: solid
+- id: footer-line
+  type: line
+  semantic: primary
+  start:
+  - '2.0000'
+  - '121.8000'
+  end:
+  - '170.5000'
+  - '121.8000'
+  width_mm: '0.2500'
+  style: solid
+- id: midi_in-direction
   type: svg
   semantic: primary
-  file: assets/performer-silkscreen.svg
-  x_mm: '0.0000'
-  y_mm: '0.0000'
-  width_mm: '172.5000'
-  height_mm: '128.2700'
-  anchor: top-left
+  file: assets/signal-in.svg
+  x_mm: '25.4000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: midi_out-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-out.svg
+  x_mm: '38.1000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: clock_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '50.8000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: reset_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '63.5000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: clock_out-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-out.svg
+  x_mm: '76.2000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: reset_out-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-out.svg
+  x_mm: '88.9000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: cv1_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '101.6000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: cv2_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '114.3000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: cv3_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '127.0000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: cv4_in-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-in.svg
+  x_mm: '139.7000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: gate1-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-out.svg
+  x_mm: '152.4000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: cv1-direction
+  type: svg
+  semantic: primary
+  file: assets/signal-out.svg
+  x_mm: '165.1000'
+  y_mm: '9.0000'
+  width_mm: '2.8000'
+  height_mm: '2.1000'
+  anchor: center
+- id: encoder-tick-01
+  type: line
+  semantic: primary
+  start:
+  - '31.7500'
+  - '39.6600'
+  end:
+  - '31.7500'
+  - '37.3600'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-02
+  type: line
+  semantic: primary
+  start:
+  - '33.4278'
+  - '39.8252'
+  end:
+  - '33.8765'
+  - '37.5694'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-03
+  type: line
+  semantic: primary
+  start:
+  - '35.0411'
+  - '40.3146'
+  end:
+  - '35.9212'
+  - '38.1897'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-04
+  type: line
+  semantic: primary
+  start:
+  - '36.5279'
+  - '41.1094'
+  end:
+  - '37.8057'
+  - '39.1970'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-05
+  type: line
+  semantic: primary
+  start:
+  - '37.8311'
+  - '42.1789'
+  end:
+  - '39.4575'
+  - '40.5525'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-06
+  type: line
+  semantic: primary
+  start:
+  - '38.9006'
+  - '43.4821'
+  end:
+  - '40.8130'
+  - '42.2043'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-07
+  type: line
+  semantic: primary
+  start:
+  - '39.6954'
+  - '44.9689'
+  end:
+  - '41.8203'
+  - '44.0888'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-08
+  type: line
+  semantic: primary
+  start:
+  - '40.1848'
+  - '46.5822'
+  end:
+  - '42.4406'
+  - '46.1335'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-09
+  type: line
+  semantic: primary
+  start:
+  - '40.3500'
+  - '48.2600'
+  end:
+  - '42.6500'
+  - '48.2600'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-10
+  type: line
+  semantic: primary
+  start:
+  - '40.1848'
+  - '49.9378'
+  end:
+  - '42.4406'
+  - '50.3865'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-11
+  type: line
+  semantic: primary
+  start:
+  - '39.6954'
+  - '51.5511'
+  end:
+  - '41.8203'
+  - '52.4312'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-12
+  type: line
+  semantic: primary
+  start:
+  - '38.9006'
+  - '53.0379'
+  end:
+  - '40.8130'
+  - '54.3157'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-13
+  type: line
+  semantic: primary
+  start:
+  - '37.8311'
+  - '54.3411'
+  end:
+  - '39.4575'
+  - '55.9675'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-14
+  type: line
+  semantic: primary
+  start:
+  - '36.5279'
+  - '55.4106'
+  end:
+  - '37.8057'
+  - '57.3230'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-15
+  type: line
+  semantic: primary
+  start:
+  - '35.0411'
+  - '56.2054'
+  end:
+  - '35.9212'
+  - '58.3303'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-16
+  type: line
+  semantic: primary
+  start:
+  - '33.4278'
+  - '56.6948'
+  end:
+  - '33.8765'
+  - '58.9506'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-17
+  type: line
+  semantic: primary
+  start:
+  - '31.7500'
+  - '56.8600'
+  end:
+  - '31.7500'
+  - '59.1600'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-18
+  type: line
+  semantic: primary
+  start:
+  - '30.0722'
+  - '56.6948'
+  end:
+  - '29.6235'
+  - '58.9506'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-19
+  type: line
+  semantic: primary
+  start:
+  - '28.4589'
+  - '56.2054'
+  end:
+  - '27.5788'
+  - '58.3303'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-20
+  type: line
+  semantic: primary
+  start:
+  - '26.9721'
+  - '55.4106'
+  end:
+  - '25.6943'
+  - '57.3230'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-21
+  type: line
+  semantic: primary
+  start:
+  - '25.6689'
+  - '54.3411'
+  end:
+  - '24.0425'
+  - '55.9675'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-22
+  type: line
+  semantic: primary
+  start:
+  - '24.5994'
+  - '53.0379'
+  end:
+  - '22.6870'
+  - '54.3157'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-23
+  type: line
+  semantic: primary
+  start:
+  - '23.8046'
+  - '51.5511'
+  end:
+  - '21.6797'
+  - '52.4312'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-24
+  type: line
+  semantic: primary
+  start:
+  - '23.3152'
+  - '49.9378'
+  end:
+  - '21.0594'
+  - '50.3865'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-25
+  type: line
+  semantic: primary
+  start:
+  - '23.1500'
+  - '48.2600'
+  end:
+  - '20.8500'
+  - '48.2600'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-26
+  type: line
+  semantic: primary
+  start:
+  - '23.3152'
+  - '46.5822'
+  end:
+  - '21.0594'
+  - '46.1335'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-27
+  type: line
+  semantic: primary
+  start:
+  - '23.8046'
+  - '44.9689'
+  end:
+  - '21.6797'
+  - '44.0888'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-28
+  type: line
+  semantic: primary
+  start:
+  - '24.5994'
+  - '43.4821'
+  end:
+  - '22.6870'
+  - '42.2043'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-29
+  type: line
+  semantic: primary
+  start:
+  - '25.6689'
+  - '42.1789'
+  end:
+  - '24.0425'
+  - '40.5525'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-30
+  type: line
+  semantic: primary
+  start:
+  - '26.9721'
+  - '41.1094'
+  end:
+  - '25.6943'
+  - '39.1970'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-31
+  type: line
+  semantic: primary
+  start:
+  - '28.4589'
+  - '40.3146'
+  end:
+  - '27.5788'
+  - '38.1897'
+  width_mm: '0.2200'
+  style: solid
+- id: encoder-tick-32
+  type: line
+  semantic: primary
+  start:
+  - '30.0722'
+  - '39.8252'
+  end:
+  - '29.6235'
+  - '37.5694'
+  width_mm: '0.2200'
+  style: solid
+- id: function-1-stem
+  type: line
+  semantic: primary
+  start:
+  - '55.2450'
+  - '60.4000'
+  end:
+  - '55.2450'
+  - '67.6000'
+  width_mm: '0.2200'
+  style: solid
+- id: function-2-stem
+  type: line
+  semantic: primary
+  start:
+  - '70.4850'
+  - '60.4000'
+  end:
+  - '70.4850'
+  - '67.6000'
+  width_mm: '0.2200'
+  style: solid
+- id: function-3-stem
+  type: line
+  semantic: primary
+  start:
+  - '85.7250'
+  - '60.4000'
+  end:
+  - '85.7250'
+  - '67.6000'
+  width_mm: '0.2200'
+  style: solid
+- id: function-4-stem
+  type: line
+  semantic: primary
+  start:
+  - '100.9650'
+  - '60.4000'
+  end:
+  - '100.9650'
+  - '67.6000'
+  width_mm: '0.2200'
+  style: solid
+- id: function-5-stem
+  type: line
+  semantic: primary
+  start:
+  - '116.2050'
+  - '60.4000'
+  end:
+  - '116.2050'
+  - '67.6000'
+  width_mm: '0.2200'
+  style: solid
+- id: play-secondary
+  type: text
+  semantic: primary
+  text: REC
+  x_mm: '6.8000'
+  y_mm: '77.4000'
+  size_mm: '1.2500'
+  anchor: baseline-center
+- id: tempo-secondary
+  type: text
+  semantic: primary
+  text: CLOCK
+  x_mm: '19.5000'
+  y_mm: '77.4000'
+  size_mm: '1.2500'
+  anchor: baseline-center
+- id: track_1-secondary
+  type: text
+  semantic: primary
+  text: PROJECT
+  x_mm: '40.4500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: track_2-secondary
+  type: text
+  semantic: primary
+  text: LAYOUT
+  x_mm: '53.1500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: track_3-secondary
+  type: text
+  semantic: primary
+  text: ROUTING
+  x_mm: '65.8500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: track_4-secondary
+  type: text
+  semantic: primary
+  text: MIDI OUT
+  x_mm: '78.5500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: track_5-secondary
+  type: text
+  semantic: primary
+  text: U.SCALE
+  x_mm: '91.2500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: track_8-secondary
+  type: text
+  semantic: primary
+  text: SYSTEM
+  x_mm: '129.3500'
+  y_mm: '90.1000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_1-secondary
+  type: text
+  semantic: primary
+  text: STEPS
+  x_mm: '40.4500'
+  y_mm: '102.8000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_2-secondary
+  type: text
+  semantic: primary
+  text: SEQ
+  x_mm: '53.1500'
+  y_mm: '102.8000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_3-secondary
+  type: text
+  semantic: primary
+  text: TRACK
+  x_mm: '65.8500'
+  y_mm: '102.8000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_4-secondary
+  type: text
+  semantic: primary
+  text: SONG
+  x_mm: '78.5500'
+  y_mm: '102.8000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_8-secondary
+  type: text
+  semantic: primary
+  text: MONITOR
+  x_mm: '129.3500'
+  y_mm: '102.8000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_9-secondary
+  type: text
+  semantic: primary
+  text: FIRST
+  x_mm: '40.4500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_10-secondary
+  type: text
+  semantic: primary
+  text: LAST
+  x_mm: '53.1500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_11-secondary
+  type: text
+  semantic: primary
+  text: MODE
+  x_mm: '65.8500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_12-secondary
+  type: text
+  semantic: primary
+  text: DIVISOR
+  x_mm: '78.5500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_13-secondary
+  type: text
+  semantic: primary
+  text: RESET
+  x_mm: '91.2500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_14-secondary
+  type: text
+  semantic: primary
+  text: SCALE
+  x_mm: '103.9500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: step_15-secondary
+  type: text
+  semantic: primary
+  text: ROOT
+  x_mm: '116.6500'
+  y_mm: '115.5000'
+  size_mm: '1.2000'
+  anchor: baseline-center
+- id: pattern-dot-1
+  type: circle
+  semantic: primary
+  x_mm: '4.6000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: true
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: pattern-dot-2
+  type: circle
+  semantic: primary
+  x_mm: '5.9000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: pattern-dot-3
+  type: circle
+  semantic: primary
+  x_mm: '7.2000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: pattern-dot-4
+  type: circle
+  semantic: primary
+  x_mm: '8.5000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: performance-dot-1
+  type: circle
+  semantic: primary
+  x_mm: '17.3000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: performance-dot-2
+  type: circle
+  semantic: primary
+  x_mm: '18.6000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: true
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: performance-dot-3
+  type: circle
+  semantic: primary
+  x_mm: '19.9000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: performance-dot-4
+  type: circle
+  semantic: primary
+  x_mm: '21.2000'
+  y_mm: '93.3000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: previous-dot-1
+  type: circle
+  semantic: primary
+  x_mm: '4.6000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: previous-dot-2
+  type: circle
+  semantic: primary
+  x_mm: '5.9000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: previous-dot-3
+  type: circle
+  semantic: primary
+  x_mm: '7.2000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: true
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: previous-dot-4
+  type: circle
+  semantic: primary
+  x_mm: '8.5000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: next-dot-1
+  type: circle
+  semantic: primary
+  x_mm: '17.3000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: next-dot-2
+  type: circle
+  semantic: primary
+  x_mm: '18.6000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: next-dot-3
+  type: circle
+  semantic: primary
+  x_mm: '19.9000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: false
+  stroke: true
+  stroke_width_mm: '0.1400'
+- id: next-dot-4
+  type: circle
+  semantic: primary
+  x_mm: '21.2000'
+  y_mm: '106.0000'
+  diameter_mm: '0.7000'
+  fill: true
+  stroke: true
+  stroke_width_mm: '0.1400'
+generated_files_license:
+  license_id: CC-BY-NC-SA-4.0
+  license_name: Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+  license_url: https://creativecommons.org/licenses/by-nc-sa/4.0/
+  copyright_holder: Original Westlicht Performer rights holders
+  minimum_order_exception:
+    enabled: false
+    batches_per_calendar_year: 1

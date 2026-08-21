@@ -91,20 +91,40 @@ def test_quantizer_vector_outputs(tmp_path: Path):
     assert (tmp_path / "quantizer.dxf").stat().st_size > 1000
 
 
-def test_performer_complex_cutouts_and_imported_artwork(tmp_path: Path):
-    """Render the complex Performer example with rectangular cutouts, slots and SVG artwork."""
+def test_performer_is_fully_declarative_and_mechanically_complete(tmp_path: Path):
+    """Reconstruct Performer mechanics and labels without a monolithic silkscreen SVG."""
 
     target_dir = tmp_path / "performer"
     target_dir.mkdir()
     shutil.copytree(PERFORMER / "assets", target_dir / "assets")
     panel_file = _with_test_font(PERFORMER / "panel.yaml", target_dir)
     panel = load_panel(panel_file)
+
+    assert len(panel.elements) == 104
+    assert sum(element.shape == "rectangle" for element in panel.elements) == 8
+    assert all(item.get("file") != "assets/performer-silkscreen.svg" for item in panel.artwork)
+    assert {item.get("file") for item in panel.artwork if item.get("type") == "svg"} == {
+        "assets/signal-in.svg",
+        "assets/signal-out.svg",
+    }
+
     board = tmp_path / "performer.kicad_pcb"
     render_board(panel, "", "", DEFAULT_KICAD_STANDARD_VARIANT, board)
     text = board.read_text(encoding="utf-8")
-    assert "np_thru_hole oval" in text
+    assert text.count("np_thru_hole") == 96
     assert text.count("(gr_rect") >= 9  # panel outline plus eight rectangular cutouts
-    assert text.count("(gr_poly") > 100  # imported Performer silkscreen is real vector geometry
+    for visible_label in (
+        "MIDI IN",
+        "CLK OUT",
+        "GATE8",
+        "CV8",
+        "PLAY",
+        "F5",
+        "T8",
+        "S16",
+        "MONITOR",
+    ):
+        assert visible_label in text
 
 
 def test_all_primitive_artwork_renderers(tmp_path: Path):

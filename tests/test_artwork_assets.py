@@ -78,6 +78,8 @@ def test_quantizer_control_and_channel_labels_use_intended_sizes():
     """Lock the compact menu-button and channel-heading typography used by the example."""
 
     panel = load_panel(QUANTIZER / "panel.yaml")
+    assert panel.style["title_size_mm"] == "4.0000"
+
     button_labels = {
         element.id: element.raw["label"]["size_mm"]
         for element in panel.elements

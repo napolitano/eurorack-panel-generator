@@ -4,7 +4,7 @@ Examples are grouped by originating project family. They demonstrate Panelgen fe
 
 - `FreeModular/Drift/` — alternatives and multiple manufacturing variants.
 - `FreeModular/Quantizer/` — static panel with external SVG pictograms and inverse output labels.
-- `Westlicht/Performer/` — complex panel with encoder, large display cutout, rectangular connector/button cutouts, slots, and imported SVG silkscreen artwork.
+- `Westlicht/Performer/` — complex fully declarative panel with 104 reconstructed mechanical openings, encoder, large display cutout, rectangular connector/button cutouts, primitive artwork, and small reusable SVG direction icons.
 
 No example intentionally contains a product or project logo.
 
