@@ -1,9 +1,0 @@
-schema: eurorack-panel-algorithms/v1
-banks:
-  classic: [Perlin, Brownian, Bezier, LFO]
-  organic: [Fractal, Vector, Rain, Attractor]
-  generative: [Turing, Markov, Motif, Urn]
-  ambient: [Current, Anchor, Breath, Fog]
-  electronica: [Pump, Acid, Shuffle, Polymeter]
-  percussion: [Euclid, Repeat, Probability, Humanize]
-  dubstep: [Wobble, Growl, Chop, Build]
