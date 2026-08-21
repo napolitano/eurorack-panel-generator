@@ -6,8 +6,8 @@ from collections.abc import Iterable
 
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
-from shapely.geometry import GeometryCollection, Point, Polygon, box
 from shapely import constrained_delaunay_triangles
+from shapely.geometry import GeometryCollection, Point, Polygon, box
 from shapely.ops import unary_union
 
 from .fonts import resolve_font_file

@@ -8,8 +8,8 @@ This is the recommended layout when `eurorack-panel-generator` is consumed as a 
 my-eurorack-module/
 ├── frontpanel/
 │   ├── panel.yaml
-│   ├── algorithms.yaml
-│   └── variants/
+│   ├── algorithms.yaml              # optional
+│   └── variants/                    # optional
 │       ├── pcb-standard.yaml
 │       ├── pcb-enig.yaml
 │       ├── overlay.yaml
@@ -58,7 +58,19 @@ python ./tools/eurorack-panel-generator/panelgen.py validate --panel ./frontpane
 
 ```bash
 panelgen validate --panel ./frontpanel/panel.yaml
+```
 
+For a static panel, this is the complete build command:
+
+```bash
+panelgen build \
+  --panel ./frontpanel/panel.yaml \
+  --output-dir ./build/frontpanels
+```
+
+It uses the built-in KiCad Standard PCB variant. Add `--algorithms` only when the panel has algorithm-specific identities, and add `--variants` only when the project needs explicit alternate output policies:
+
+```bash
 panelgen build \
   --panel ./frontpanel/panel.yaml \
   --algorithms ./frontpanel/algorithms.yaml \
@@ -71,8 +83,6 @@ A second build targeting existing generated filenames fails by default. Replace 
 ```bash
 panelgen build \
   --panel ./frontpanel/panel.yaml \
-  --algorithms ./frontpanel/algorithms.yaml \
-  --variants ./frontpanel/variants \
   --output-dir ./build/frontpanels \
   --force
 ```
@@ -161,11 +171,13 @@ Do not patch the generator merely to customize one module. A project-specific re
 
 ## Release discipline
 
-For a module release, pin all three inputs:
+For a module release, pin every input actually used:
 
 1. the host repository commit,
 2. the submodule commit,
-3. the YAML configuration committed at that host revision.
+3. `panel.yaml`,
+4. `algorithms.yaml` when present,
+5. explicit variant YAML files when present.
 
 Store checksums of the final timestamped Gerber ZIPs with the release artifacts. This makes the manufactured panel traceable back to reviewed source and generator code.
 

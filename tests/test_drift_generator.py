@@ -76,6 +76,74 @@ def test_algorithm_registry_is_7_by_4():
     assert len(set(names)) == 28
 
 
+
+
+def test_static_build_needs_only_panel_and_output_directory(tmp_path):
+    panel_yaml = _panel_yaml_with_test_font(tmp_path)
+    output = tmp_path / "static-panel"
+
+    build(panel_yaml, output_directory=output)
+
+    destination = output / "kicad/standard"
+    boards = list(destination.glob("*.kicad_pcb"))
+    projects = list(destination.glob("*.kicad_pro"))
+    assert [path.name for path in boards] == ["drift-kicad-standard.kicad_pcb"]
+    assert [path.name for path in projects] == ["drift-kicad-standard.kicad_pro"]
+
+    board_text = boards[0].read_text(encoding="utf-8")
+    assert '(title "Drift [kicad-standard]")' in board_text
+    assert '(gr_text "Perlin"' not in board_text
+    assert 'Bank:' not in board_text
+
+    project_data = json.loads(projects[0].read_text(encoding="utf-8"))
+    assert "BANK" not in project_data["text_variables"]
+    assert "ALGORITHM" not in project_data["text_variables"]
+    assert project_data["text_variables"]["VARIANT"] == "kicad-standard"
+
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["algorithm_count"] == 0
+    assert manifest["bank_count"] == 0
+    assert manifest["variants"] == ["kicad-standard"]
+    assert manifest["source"]["algorithms"] is None
+    assert manifest["source"]["variants"] == "builtin:kicad-standard"
+
+
+def test_algorithms_are_optional_but_can_use_builtin_standard_variant(tmp_path):
+    algorithms = tmp_path / "algorithms.yaml"
+    algorithms.write_text(
+        "schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n",
+        encoding="utf-8",
+    )
+    output = tmp_path / "algorithmic-default-variant"
+
+    build(
+        _panel_yaml_with_test_font(tmp_path),
+        algorithms_path=algorithms,
+        output_directory=output,
+    )
+
+    destination = output / "classic/perlin/kicad/standard"
+    assert (destination / "drift-classic-perlin-kicad-standard.kicad_pcb").exists()
+    assert (destination / "drift-classic-perlin-kicad-standard.kicad_pro").exists()
+
+
+def test_cli_static_build_does_not_require_algorithms_or_variants(tmp_path):
+    from eurorack_panelgen.cli import main
+
+    panel_yaml = _panel_yaml_with_test_font(tmp_path)
+    output = tmp_path / "cli-static"
+    main(
+        [
+            "build",
+            "--panel",
+            str(panel_yaml),
+            "--output-dir",
+            str(output),
+        ]
+    )
+
+    assert (output / "kicad/standard/drift-kicad-standard.kicad_pcb").exists()
+
 def test_rendered_board_reproduces_yaml_mechanics(tmp_path):
     panel = _panel_with_test_font(tmp_path)
     variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
@@ -143,9 +211,9 @@ def test_new_pcb_variant_is_discovered_without_code_change(tmp_path):
 
     build(
         _panel_yaml_with_test_font(tmp_path),
-        algorithms,
-        variants,
         out,
+        algorithms_path=algorithms,
+        variants_directory=variants,
     )
 
     dest = out / "classic/perlin/pcb/custom-enig"
@@ -299,16 +367,32 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
         "id: overlay-test\nkind: overlay\noutput_dir: overlay\noutputs: [print_svg]\n"
     )
 
-    build(EXAMPLE / "panel.yaml", algorithms, variants, output)
+    build(
+        EXAMPLE / "panel.yaml",
+        output,
+        algorithms_path=algorithms,
+        variants_directory=variants,
+    )
     assert sentinel.read_text() == "keep me\n"
     assert (output / "classic/perlin/overlay/print-1to1.svg").exists()
 
     # Reusing the same filenames without --force is rejected before anything is overwritten.
     with pytest.raises(FileExistsError, match="output file already exists"):
-        build(EXAMPLE / "panel.yaml", algorithms, variants, output)
+        build(
+        EXAMPLE / "panel.yaml",
+        output,
+        algorithms_path=algorithms,
+        variants_directory=variants,
+    )
 
     # --force replaces only panelgen-managed outputs and still preserves host content.
-    build(EXAMPLE / "panel.yaml", algorithms, variants, output, force=True)
+    build(
+        EXAMPLE / "panel.yaml",
+        output,
+        algorithms_path=algorithms,
+        variants_directory=variants,
+        force=True,
+    )
     assert sentinel.read_text() == "keep me\n"
     assert (output / ".eurorack-panelgen-managed.json").exists()
 
@@ -367,7 +451,12 @@ def test_full_pcb_build_writes_fresh_project_without_reference_input(tmp_path):
     variants.mkdir()
     (variants / "standard.yaml").write_text((EXAMPLE / "variants/pcb-standard.yaml").read_text())
     out = tmp_path / "generated"
-    build(_panel_yaml_with_test_font(tmp_path), algorithms, variants, out)
+    build(
+        _panel_yaml_with_test_font(tmp_path),
+        out,
+        algorithms_path=algorithms,
+        variants_directory=variants,
+    )
     pcb_dir = out / "classic/perlin/pcb/standard"
     projects = list(pcb_dir.glob("*.kicad_pro"))
     boards = list(pcb_dir.glob("*.kicad_pcb"))
@@ -774,7 +863,12 @@ def test_generated_kicad_license_uses_cc_by_nc_with_narrow_moq_permission(tmp_pa
     variants.mkdir()
     (variants / "standard.yaml").write_text((EXAMPLE / "variants/pcb-standard.yaml").read_text())
     output = tmp_path / "generated"
-    build(_panel_yaml_with_test_font(tmp_path), algorithms, variants, output)
+    build(
+        _panel_yaml_with_test_font(tmp_path),
+        output,
+        algorithms_path=algorithms,
+        variants_directory=variants,
+    )
     license_file = next(output.rglob("LICENSE-GENERATED.md"))
     license_text = license_file.read_text()
 

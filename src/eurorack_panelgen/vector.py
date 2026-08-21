@@ -187,9 +187,12 @@ def draw_svg(
         if algorithm_anchor == "center":
             algorithm_attributes["dominant_baseline"] = "middle"
         drawing.add(drawing.text(panel.name, insert=(title_x, title_y), **title_attributes))
-        drawing.add(
-            drawing.text(algorithm, insert=(algorithm_x, algorithm_y), **algorithm_attributes)
-        )
+        if algorithm:
+            drawing.add(
+                drawing.text(
+                    algorithm, insert=(algorithm_x, algorithm_y), **algorithm_attributes
+                )
+            )
 
         for element in panel.elements:
             label = element.raw.get("label")
@@ -328,8 +331,9 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
     pdf.setFillColorRGB(0, 0, 0)
     pdf.setFont(pdf_font, title_size_mm * mm)
     pdf.drawCentredString(title_x * mm, title_y * mm, panel.name)
-    pdf.setFont(pdf_font, algorithm_size_mm * mm)
-    pdf.drawCentredString(algorithm_x * mm, algorithm_y * mm, algorithm)
+    if algorithm:
+        pdf.setFont(pdf_font, algorithm_size_mm * mm)
+        pdf.drawCentredString(algorithm_x * mm, algorithm_y * mm, algorithm)
 
     for element in panel.elements:
         label = element.raw.get("label")

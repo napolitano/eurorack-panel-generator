@@ -5,8 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import shutil
-from pathlib import Path
 from collections.abc import Iterable
+from copy import deepcopy
+from pathlib import Path
 
 from . import __version__
 from .fonts import resolve_font_file
@@ -35,6 +36,22 @@ PCB_ARTWORK_KEYS = {"primary", "accent", "accent_mask_opening"}
 PCB_FABRICATION_KEYS = {"soldermask", "silkscreen", "surface_finish"}
 OVERLAY_OUTPUTS = {"print_svg", "print_pdf", "cut_svg"}
 METAL_OUTPUTS = {"machining_dxf", "artwork_svg"}
+
+DEFAULT_KICAD_STANDARD_VARIANT = {
+    "id": "kicad-standard",
+    "kind": "pcb",
+    "output_dir": "kicad/standard",
+    "artwork": {
+        "primary": "F.SilkS",
+        "accent": "F.SilkS",
+    },
+    "fabrication": {
+        "soldermask": "black",
+        "silkscreen": "white",
+        "surface_finish": "HASL lead free",
+    },
+    "_source": "builtin:kicad-standard",
+}
 
 
 def _reject_unknown_keys(mapping: dict, allowed_keys: set[str], context: str) -> None:
@@ -88,8 +105,11 @@ def _validate_variant(variant: dict, source_name: str) -> None:
         raise ValueError(f"{source_name}: unsupported variant kind {variant_kind!r}")
 
 
-def _load_variants(variants_directory: str | Path) -> list[dict]:
-    """Load and validate every variant YAML file in lexical filename order."""
+def _load_variants(variants_directory: str | Path | None) -> list[dict]:
+    """Load explicit variants or return the built-in KiCad Standard PCB variant."""
+
+    if variants_directory is None:
+        return [deepcopy(DEFAULT_KICAD_STANDARD_VARIANT)]
 
     variants: list[dict] = []
     for variant_path in sorted(Path(variants_directory).glob("*.yaml")):
@@ -105,8 +125,11 @@ def _load_variants(variants_directory: str | Path) -> list[dict]:
     return variants
 
 
-def _load_algorithms(algorithms_path: str | Path) -> dict:
-    """Load the bank/algorithm matrix and reject malformed or ambiguous definitions."""
+def _load_algorithms(algorithms_path: str | Path | None) -> dict | None:
+    """Load an optional bank/algorithm matrix and reject malformed definitions."""
+
+    if algorithms_path is None:
+        return None
 
     algorithms = load_yaml(algorithms_path)
     _reject_unknown_keys(algorithms, {"schema", "banks"}, str(algorithms_path))
@@ -192,44 +215,66 @@ def _write_managed_paths(output_root: Path, paths: Iterable[Path]) -> None:
     )
 
 
-def _planned_files(panel, algorithms: dict, variants: list[dict], output_root: Path) -> set[Path]:
+def _build_targets(algorithms: dict | None, output_root: Path):
+    """Yield ``(bank, algorithm, root)`` tuples for static or algorithmic panels."""
+
+    if algorithms is None:
+        yield "", "", output_root
+        return
+
+    for bank, algorithm_names in algorithms["banks"].items():
+        for algorithm_name in algorithm_names:
+            yield bank, algorithm_name, output_root / slug(bank) / slug(algorithm_name)
+
+
+def _target_base_name(panel, bank: str, algorithm_name: str, variant_id: str) -> str:
+    """Return a stable filename stem without synthetic bank/algorithm placeholders."""
+
+    parts = [slug(panel.id)]
+    if bank:
+        parts.append(slug(bank))
+    if algorithm_name:
+        parts.append(slug(algorithm_name))
+    parts.append(slug(variant_id))
+    return "-".join(parts)
+
+
+def _planned_files(
+    panel, algorithms: dict | None, variants: list[dict], output_root: Path
+) -> set[Path]:
     """Calculate all deterministic build outputs before any file is written."""
 
     planned: set[Path] = {output_root / BUILD_MANIFEST_FILE, output_root / MANAGED_FILE}
-    for bank, algorithm_names in algorithms["banks"].items():
-        for algorithm_name in algorithm_names:
-            algorithm_root = output_root / slug(bank) / slug(algorithm_name)
-            for variant in variants:
-                destination = _variant_output_dir(algorithm_root, variant)
-                outputs = set(variant.get("outputs", []))
-                if variant["kind"] == "pcb":
-                    base_name = (
-                        f"{slug(panel.id)}-{slug(bank)}-{slug(algorithm_name)}-{variant['id']}"
-                    )
-                    planned.update(
-                        {
-                            destination / f"{base_name}.kicad_pcb",
-                            destination / f"{base_name}.kicad_pro",
-                            destination / "fabrication.json",
-                            destination / GENERATED_LICENSE_FILE,
-                        }
-                    )
-                elif variant["kind"] == "overlay":
-                    if "print_svg" in outputs:
-                        planned.add(destination / "print-1to1.svg")
-                    if "print_pdf" in outputs:
-                        planned.add(destination / "print-1to1.pdf")
-                    if "cut_svg" in outputs:
-                        planned.add(destination / "cut.svg")
-                elif variant["kind"] == "metal":
-                    if "machining_dxf" in outputs:
-                        planned.add(destination / "machining.dxf")
-                    if "artwork_svg" in outputs:
-                        planned.add(destination / "artwork.svg")
-                else:
-                    raise ValueError(
-                        f"{variant['_source']}: unsupported variant kind {variant['kind']!r}"
-                    )
+    for bank, algorithm_name, target_root in _build_targets(algorithms, output_root):
+        for variant in variants:
+            destination = _variant_output_dir(target_root, variant)
+            outputs = set(variant.get("outputs", []))
+            if variant["kind"] == "pcb":
+                base_name = _target_base_name(panel, bank, algorithm_name, variant["id"])
+                planned.update(
+                    {
+                        destination / f"{base_name}.kicad_pcb",
+                        destination / f"{base_name}.kicad_pro",
+                        destination / "fabrication.json",
+                        destination / GENERATED_LICENSE_FILE,
+                    }
+                )
+            elif variant["kind"] == "overlay":
+                if "print_svg" in outputs:
+                    planned.add(destination / "print-1to1.svg")
+                if "print_pdf" in outputs:
+                    planned.add(destination / "print-1to1.pdf")
+                if "cut_svg" in outputs:
+                    planned.add(destination / "cut.svg")
+            elif variant["kind"] == "metal":
+                if "machining_dxf" in outputs:
+                    planned.add(destination / "machining.dxf")
+                if "artwork_svg" in outputs:
+                    planned.add(destination / "artwork.svg")
+            else:
+                raise ValueError(
+                    f"{variant['_source']}: unsupported variant kind {variant['kind']!r}"
+                )
     return planned
 
 
@@ -247,17 +292,17 @@ def _fail_on_existing_outputs(planned_files: Iterable[Path]) -> None:
 
 def build(
     panel_path: str | Path,
-    algorithms_path: str | Path,
-    variants_directory: str | Path,
     output_directory: str | Path,
     *,
+    algorithms_path: str | Path | None = None,
+    variants_directory: str | Path | None = None,
     force: bool = False,
 ):
-    """Generate every configured panel/algorithm/variant artifact from YAML."""
+    """Generate a static or algorithmic panel using explicit or built-in variants."""
 
     panel_source = Path(panel_path)
-    algorithms_source = Path(algorithms_path)
-    variants_source = Path(variants_directory)
+    algorithms_source = Path(algorithms_path) if algorithms_path is not None else None
+    variants_source = Path(variants_directory) if variants_directory is not None else None
     panel = load_panel(panel_source)
     algorithms = _load_algorithms(algorithms_source)
     variants = _load_variants(variants_source)
@@ -275,66 +320,59 @@ def build(
     generated_variant_ids: set[str] = set()
     managed_roots: set[Path] = set()
 
-    for bank, algorithm_names in algorithms["banks"].items():
-        for algorithm_name in algorithm_names:
+    for bank, algorithm_name, target_root in _build_targets(algorithms, output_root):
+        if algorithm_name:
             algorithm_count += 1
-            algorithm_root = output_root / slug(bank) / slug(algorithm_name)
-            managed_roots.add(algorithm_root)
-            for variant in variants:
-                destination = _variant_output_dir(algorithm_root, variant)
-                outputs = set(variant.get("outputs", []))
-                if variant["kind"] == "pcb":
-                    base_name = (
-                        f"{slug(panel.id)}-{slug(bank)}-{slug(algorithm_name)}-{variant['id']}"
+        for variant in variants:
+            destination = _variant_output_dir(target_root, variant)
+            managed_roots.add(destination)
+            outputs = set(variant.get("outputs", []))
+            if variant["kind"] == "pcb":
+                base_name = _target_base_name(panel, bank, algorithm_name, variant["id"])
+                render_board(
+                    panel,
+                    bank,
+                    algorithm_name,
+                    variant,
+                    destination / f"{base_name}.kicad_pcb",
+                    metadata,
+                )
+                render_project(
+                    panel,
+                    bank,
+                    algorithm_name,
+                    variant,
+                    destination / f"{base_name}.kicad_pro",
+                    metadata,
+                )
+                (destination / "fabrication.json").write_text(
+                    json.dumps(variant.get("fabrication", {}), indent=2) + "\n",
+                    encoding="utf-8",
+                )
+                (destination / GENERATED_LICENSE_FILE).write_text(
+                    generated_license_document(panel.raw, metadata), encoding="utf-8"
+                )
+            elif variant["kind"] == "overlay":
+                if "print_svg" in outputs:
+                    draw_svg(panel, bank, algorithm_name, destination / "print-1to1.svg")
+                if "print_pdf" in outputs:
+                    draw_pdf(panel, bank, algorithm_name, destination / "print-1to1.pdf")
+                if "cut_svg" in outputs:
+                    draw_svg(
+                        panel, bank, algorithm_name, destination / "cut.svg", cut_only=True
                     )
-                    render_board(
+            elif variant["kind"] == "metal":
+                if "machining_dxf" in outputs:
+                    draw_dxf(panel, destination / "machining.dxf")
+                if "artwork_svg" in outputs:
+                    draw_svg(
                         panel,
                         bank,
                         algorithm_name,
-                        variant,
-                        destination / f"{base_name}.kicad_pcb",
-                        metadata,
+                        destination / "artwork.svg",
+                        artwork_only=True,
                     )
-                    render_project(
-                        panel,
-                        bank,
-                        algorithm_name,
-                        variant,
-                        destination / f"{base_name}.kicad_pro",
-                        metadata,
-                    )
-                    (destination / "fabrication.json").write_text(
-                        json.dumps(variant.get("fabrication", {}), indent=2) + "\n",
-                        encoding="utf-8",
-                    )
-                    (destination / GENERATED_LICENSE_FILE).write_text(
-                        generated_license_document(panel.raw, metadata), encoding="utf-8"
-                    )
-                elif variant["kind"] == "overlay":
-                    if "print_svg" in outputs:
-                        draw_svg(panel, bank, algorithm_name, destination / "print-1to1.svg")
-                    if "print_pdf" in outputs:
-                        draw_pdf(panel, bank, algorithm_name, destination / "print-1to1.pdf")
-                    if "cut_svg" in outputs:
-                        draw_svg(
-                            panel,
-                            bank,
-                            algorithm_name,
-                            destination / "cut.svg",
-                            cut_only=True,
-                        )
-                elif variant["kind"] == "metal":
-                    if "machining_dxf" in outputs:
-                        draw_dxf(panel, destination / "machining.dxf")
-                    if "artwork_svg" in outputs:
-                        draw_svg(
-                            panel,
-                            bank,
-                            algorithm_name,
-                            destination / "artwork.svg",
-                            artwork_only=True,
-                        )
-                generated_variant_ids.add(variant["id"])
+            generated_variant_ids.add(variant["id"])
 
     manifest = {
         "schema": "eurorack-panel-build/v1",
@@ -343,12 +381,12 @@ def build(
         "generated_at": metadata.iso_timestamp,
         "panel": panel.id,
         "algorithm_count": algorithm_count,
-        "bank_count": len(algorithms["banks"]),
+        "bank_count": len(algorithms["banks"]) if algorithms is not None else 0,
         "variants": sorted(generated_variant_ids),
         "source": {
             "panel": str(panel_source),
-            "algorithms": str(algorithms_source),
-            "variants": str(variants_source),
+            "algorithms": str(algorithms_source) if algorithms_source is not None else None,
+            "variants": str(variants_source) if variants_source is not None else "builtin:kicad-standard",
         },
     }
     manifest_path = output_root / BUILD_MANIFEST_FILE
@@ -367,8 +405,13 @@ def main(argv: list[str] | None = None) -> None:
 
     build_parser = subcommands.add_parser("build", help="generate all configured panel variants")
     build_parser.add_argument("--panel", required=True, help="panel YAML definition")
-    build_parser.add_argument("--algorithms", required=True, help="algorithm/bank YAML definition")
-    build_parser.add_argument("--variants", required=True, help="directory containing variant YAML files")
+    build_parser.add_argument(
+        "--algorithms", help="optional algorithm/bank YAML definition"
+    )
+    build_parser.add_argument(
+        "--variants",
+        help="optional variant directory; defaults to the built-in KiCad Standard PCB variant",
+    )
     build_parser.add_argument(
         "--output-dir",
         "--out",
@@ -396,9 +439,9 @@ def main(argv: list[str] | None = None) -> None:
     if arguments.command == "build":
         build(
             arguments.panel,
-            arguments.algorithms,
-            arguments.variants,
             arguments.output_dir,
+            algorithms_path=arguments.algorithms,
+            variants_directory=arguments.variants,
             force=arguments.force,
         )
     elif arguments.command == "validate":

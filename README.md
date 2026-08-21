@@ -23,7 +23,7 @@ machining drawing and manufacturing ZIP. Editing those independently makes dimen
 inevitable. Panelgen keeps one project model and derives every artifact from it.
 
 ```text
-panel.yaml + algorithms.yaml + variants/*.yaml
+panel.yaml [+ algorithms.yaml] [+ variants/*.yaml]
                      │
                      ▼
               eurorack-panelgen
@@ -70,11 +70,21 @@ Install runtime dependencies:
 python -m pip install PyYAML reportlab ezdxf svgwrite fonttools shapely
 ```
 
-Validate Drift:
+Validate a panel:
 
 ```bash
-python panelgen.py validate --panel examples/drift/panel.yaml
+python panelgen.py validate --panel frontpanel/panel.yaml
 ```
+
+For a static panel with no algorithm matrix and no custom manufacturing variants, the minimal build is:
+
+```bash
+python panelgen.py build \
+  --panel frontpanel/panel.yaml \
+  --output-dir build/frontpanel
+```
+
+This uses the built-in **KiCad Standard** PCB variant. No `algorithms.yaml` or `variants/` directory is required.
 
 Generate all Drift algorithm/variant combinations:
 
@@ -149,8 +159,8 @@ Host repository:
 my-module/
 ├── frontpanel/
 │   ├── panel.yaml
-│   ├── algorithms.yaml
-│   └── variants/
+│   ├── algorithms.yaml              # optional
+│   └── variants/                    # optional
 ├── tools/
 │   └── eurorack-panel-generator/   # pinned submodule
 └── build/frontpanels/              # generated, normally ignored

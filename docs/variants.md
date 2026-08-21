@@ -1,14 +1,40 @@
 # Variant Definitions
 
 Variant YAML files separate **what the panel means** from **how a particular artifact is manufactured**.
-Every direct `*.yaml` child of the directory passed to `--variants` is discovered dynamically.
+`--variants` is optional. When it is omitted, panelgen uses the built-in **KiCad Standard** PCB variant.
+When an explicit directory is supplied, every direct `*.yaml` child is discovered dynamically.
 Unknown keys and unsupported output names are rejected instead of being ignored.
 
 The project is unreleased. This page describes the current development contract.
 
+## Built-in default: KiCad Standard
+
+A panel that only needs a conventional KiCad PCB project requires no variant file at all:
+
+```bash
+panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel
+```
+
+The built-in variant is equivalent to:
+
+```yaml
+id: kicad-standard
+kind: pcb
+output_dir: kicad/standard
+artwork:
+  primary: F.SilkS
+  accent: F.SilkS
+fabrication:
+  soldermask: black
+  silkscreen: white
+  surface_finish: HASL lead free
+```
+
+Supply `--variants` only when the project needs ENIG, overlays, metal outputs, alternate artwork mappings, or another explicitly configured output policy.
+
 ## Common rules
 
-All variants require:
+Explicit variants require:
 
 ```yaml
 id: pcb-standard

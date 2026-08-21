@@ -529,7 +529,7 @@ panel.
 
 ## 13. Variant YAML files
 
-Every `*.yaml` file directly inside the directory supplied to `--variants` is one variant. Files are
+`--variants` is optional. If omitted, panelgen uses the built-in KiCad Standard PCB variant. When a directory is supplied, every `*.yaml` file directly inside it is one explicit variant. Files are
 read in lexical filename order and IDs must be unique.
 
 ### 13.1 PCB
@@ -585,15 +585,14 @@ incorrect manufacturing package.
 
 ## 14. Complete minimal working set
 
-A small project needs three input groups:
+The true minimum is one file:
 
 ```text
 frontpanel/
-├── panel.yaml
-├── algorithms.yaml
-└── variants/
-    └── pcb-standard.yaml
+└── panel.yaml
 ```
+
+With that input, `panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel` generates one KiCad Standard PCB project. Add `algorithms.yaml` only for algorithm-specific identities and a `variants/` directory only for explicit alternate output policies.
 
 `panel.yaml`:
 
@@ -614,11 +613,10 @@ fonts:
     kicad_face: Ubuntu
 identity:
   module: {x_mm: "10.0000", y_mm: "10.0000", anchor: baseline}
-  algorithm: {x_mm: "10.0000", y_mm: "121.0000", anchor: baseline}
 style:
   font_id: ubuntu_medium
   title_size_mm: "4.6000"
-  algorithm_size_mm: "3.0000"
+  algorithm_size_mm: "3.0000"  # harmless default; used only when algorithms are supplied
   label_size_mm: "2.1000"
   silk_thickness_mm: "0.3000"
 elements:
@@ -643,41 +641,17 @@ elements:
       corner_radius_mm: "2.0000"
 ```
 
-`algorithms.yaml`:
+Optional algorithm and variant inputs can be added later without changing `panel.yaml`.
 
-```yaml
-schema: eurorack-panel-algorithms/v1
-banks:
-  default: [Default]
-```
-
-`variants/pcb-standard.yaml`:
-
-```yaml
-id: pcb-standard
-kind: pcb
-output_dir: pcb/standard
-artwork:
-  primary: F.SilkS
-  accent: F.SilkS
-fabrication:
-  soldermask: black
-  silkscreen: white
-  surface_finish: HASL lead free
-```
-
-Build it with:
+Minimal build:
 
 ```bash
 python panelgen.py build \
   --panel frontpanel/panel.yaml \
-  --algorithms frontpanel/algorithms.yaml \
-  --variants frontpanel/variants \
   --output-dir build/frontpanels
 ```
 
-If any planned output already exists, the build aborts before writing. Use `--force` only when you
-intentionally want panelgen to replace outputs recorded in its managed-output marker.
+The result uses the built-in `kicad-standard` variant and contains no synthetic bank or algorithm name.
 
 <p align="center">
   From Munich with 🖤

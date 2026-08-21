@@ -40,15 +40,15 @@ python ./tools/eurorack-panel-generator/panelgen.py validate \
   --panel ./frontpanel/panel.yaml
 ```
 
-Build output can go anywhere the host chooses:
+Build output can go anywhere the host chooses. For a static panel, `panel.yaml` is the only design input:
 
 ```bash
 python ./tools/eurorack-panel-generator/panelgen.py build \
   --panel ./frontpanel/panel.yaml \
-  --algorithms ./frontpanel/algorithms.yaml \
-  --variants ./frontpanel/variants \
   --output-dir ./build/frontpanels
 ```
+
+`--algorithms` and `--variants` are additive, optional inputs. Omitting `--variants` selects the built-in KiCad Standard PCB variant.
 
 A pre-existing target file is an error. Add `--force` only for an intentional regeneration; panelgen
 then replaces only paths recorded in its managed-output marker.

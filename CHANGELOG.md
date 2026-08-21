@@ -27,6 +27,7 @@ first public release is currently targeted at `0.1.0`.
 - Doxygen source reference and public-docstring CI contract.
 - JSON Schemas for panel, algorithm-matrix, and variant YAML inputs.
 - Native KiCad drawing-sheet title blocks and per-target project text variables.
+- Static-panel builds that require only `panel.yaml`, plus a built-in KiCad Standard default when no variant directory is supplied.
 
 ### Changed
 

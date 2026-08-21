@@ -27,22 +27,58 @@ Successful validation prints the resolved physical size. Failures return a non-z
 
 ## `build`
 
+Minimal static-panel build:
+
 ```bash
 panelgen build \
   --panel frontpanel/panel.yaml \
-  --algorithms frontpanel/algorithms.yaml \
-  --variants frontpanel/variants \
   --output-dir build/frontpanels
 ```
 
 | Option | Required | Meaning |
 | --- | --- | --- |
 | `--panel PATH` | yes | Panel YAML definition. |
-| `--algorithms PATH` | yes | `eurorack-panel-algorithms/v1` bank/algorithm matrix. |
-| `--variants DIR` | yes | Directory whose direct `*.yaml` children define variants. |
+| `--algorithms PATH` | no | Optional `eurorack-panel-algorithms/v1` bank/algorithm matrix. Omit it for a static panel. |
+| `--variants DIR` | no | Optional directory whose direct `*.yaml` children define variants. Omit it to use the built-in **KiCad Standard** PCB variant. |
 | `--output-dir DIR` | yes | Caller-selected output root. |
 | `--out DIR` | yes | Alias for `--output-dir`. |
 | `--force` | no | Replace only outputs previously registered as panelgen-managed. |
+
+### Build modes
+
+Panelgen supports four combinations without dummy YAML files:
+
+| Algorithms | Variants | Result |
+| --- | --- | --- |
+| omitted | omitted | One static panel using built-in KiCad Standard. |
+| supplied | omitted | Every algorithm using built-in KiCad Standard. |
+| omitted | supplied | One static panel rendered through every supplied variant. |
+| supplied | supplied | Full algorithm × variant matrix. |
+
+The built-in KiCad Standard variant is equivalent to:
+
+```yaml
+id: kicad-standard
+kind: pcb
+output_dir: kicad/standard
+artwork:
+  primary: F.SilkS
+  accent: F.SilkS
+fabrication:
+  soldermask: black
+  silkscreen: white
+  surface_finish: HASL lead free
+```
+
+A static default build writes files such as:
+
+```text
+build/frontpanels/kicad/standard/
+├── <panel-id>-kicad-standard.kicad_pro
+├── <panel-id>-kicad-standard.kicad_pcb
+├── fabrication.json
+└── LICENSE-GENERATED.md
+```
 
 ### Collision behavior
 
@@ -97,7 +133,10 @@ exit status as a failed build.
 ## Source-checkout invocation
 
 ```bash
-python panelgen.py validate --panel examples/drift/panel.yaml
+python panelgen.py validate --panel frontpanel/panel.yaml
+python panelgen.py build --panel frontpanel/panel.yaml --output-dir build/frontpanel
+
+# Algorithmic/multi-variant example:
 python panelgen.py build --panel examples/drift/panel.yaml --algorithms examples/drift/algorithms.yaml --variants examples/drift/variants --output-dir build/drift-frontpanels
 python panelgen.py export-gerbers --root build/drift-frontpanels
 ```
@@ -105,8 +144,10 @@ python panelgen.py export-gerbers --root build/drift-frontpanels
 ## Windows PowerShell
 
 ```powershell
-python .\panelgen.py validate --panel .\examples\drift\panel.yaml
+python .\panelgen.py validate --panel .\frontpanel\panel.yaml
+python .\panelgen.py build --panel .\frontpanel\panel.yaml --output-dir .\build\frontpanel
 
+# Algorithmic/multi-variant example:
 python .\panelgen.py build --panel .\examples\drift\panel.yaml --algorithms .\examples\drift\algorithms.yaml --variants .\examples\drift\variants --output-dir .\build\drift-frontpanels
 ```
 
