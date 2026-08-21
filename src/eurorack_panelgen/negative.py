@@ -7,7 +7,8 @@ from collections.abc import Iterable
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
 from shapely.geometry import GeometryCollection, Point, Polygon, box
-from shapely.ops import triangulate, unary_union
+from shapely import constrained_delaunay_triangles
+from shapely.ops import unary_union
 
 from .fonts import resolve_font_file
 from .model import Panel, label_position, label_text_size, to_decimal
@@ -275,7 +276,8 @@ def simple_polygons(geometry) -> Iterable[Polygon]:
         if not polygon.interiors:
             simple.append(polygon)
             continue
-        for triangle in triangulate(polygon):
-            if polygon.covers(triangle) and triangle.area > 1e-9:
+        triangles = constrained_delaunay_triangles(polygon)
+        for triangle in triangles.geoms:
+            if triangle.area > 1e-9:
                 simple.append(triangle)
     return simple

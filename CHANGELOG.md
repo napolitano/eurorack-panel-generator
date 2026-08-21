@@ -50,6 +50,8 @@ first public release is currently targeted at `0.1.0`.
 - Wiki synchronization distinguishes Wiki initialization from credentials and can try `GITHUB_TOKEN`
   before requiring the dedicated `WIKI_PUSH_TOKEN`.
 - Ruff-reported import, UTC, unused-symbol, and strict-zip issues are corrected.
+- Inverse-output polygon decomposition now uses constrained triangulation, eliminating the
+  triangular silk gaps that could corrupt negative glyphs such as the lowercase `t` in `Out`.
 
 <p align="center">
   From Munich with 🖤

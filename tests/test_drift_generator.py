@@ -428,6 +428,22 @@ def test_output_background_is_true_negative_geometry(tmp_path):
     assert bg["hole_clearance_mm"] == "0.3500"
 
 
+def test_inverse_output_polygon_decomposition_preserves_negative_glyph_boundaries(tmp_path):
+    """Ensure KiCad polygon decomposition does not create Delaunay gaps around glyph holes."""
+
+    from shapely.ops import unary_union
+
+    from eurorack_panelgen.negative import output_background_geometry, simple_polygons
+
+    panel = _panel_with_test_font(tmp_path)
+    output = panel.by_id("output")
+    background_geometry, _ = output_background_geometry(panel, output)
+
+    decomposed_geometry = unary_union(list(simple_polygons(background_geometry)))
+
+    assert background_geometry.symmetric_difference(decomposed_geometry).area < 1e-9
+
+
 def test_output_background_replaces_positive_out_text_on_both_pcb_variants(tmp_path):
     panel = _panel_with_test_font(tmp_path)
     for variant_name in ("pcb-standard.yaml", "pcb-enig.yaml"):
