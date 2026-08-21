@@ -16,6 +16,7 @@ from .fonts import font_spec
 from .generation import GenerationMetadata, kicad_comment_lines, make_generation_metadata
 from .model import Panel, label_position, label_text_size, to_decimal
 from .negative import output_background_geometry, simple_polygons
+from .svg_assets import svg_asset_geometry
 
 UUID_NAMESPACE = uuid.UUID("e4b25d75-e386-4ab8-9a82-76365c2ebc54")
 KICAD_BOARD_FORMAT_VERSION = "20240108"
@@ -642,8 +643,23 @@ def _connection_objects(panel: Panel, variant: dict, layout: KiCadLayout) -> lis
     return objects
 
 
+def _filled_geometry_objects(
+    name: str, geometry, layer: str, layout: KiCadLayout
+) -> list[str]:
+    """Convert filled Shapely geometry into KiCad-safe graphic polygons."""
+
+    objects: list[str] = []
+    for polygon_index, polygon in enumerate(simple_polygons(geometry)):
+        points = list(polygon.exterior.coords)[:-1]
+        if len(points) >= 3:
+            objects.append(
+                _graphic_polygon(f"{name}-{polygon_index}", points, layer, layout=layout)
+            )
+    return objects
+
+
 def _manual_artwork_objects(panel: Panel, variant: dict, layout: KiCadLayout) -> list[str]:
-    """Render legacy/freeform sampled Bézier artwork blocks that are not semantic links."""
+    """Render freeform Bézier, circle, and external SVG artwork blocks."""
 
     objects: list[str] = []
     primary_layer = variant["artwork"]["primary"]
@@ -651,50 +667,133 @@ def _manual_artwork_objects(panel: Panel, variant: dict, layout: KiCadLayout) ->
     mask_layer = variant["artwork"].get("accent_mask_opening")
     mask_expansion = to_decimal(panel.style.get("enig_mask_expansion_mm", "0.0000"))
     for artwork in panel.artwork:
-        if artwork.get("type") != "bezier":
-            continue
-        points = artwork["points"]
-        numeric_points = [(float(to_decimal(x)), float(to_decimal(y))) for x, y in points]
-        # Freeform artwork stores four Bézier points; sample it explicitly.
-        start, control_1, control_2, end = numeric_points
-        sampled_points: list[tuple[float, float]] = []
-        for index in range(49):
-            position = index / 48
-            inverse = 1.0 - position
-            sampled_points.append(
-                (
-                    inverse**3 * start[0]
-                    + 3 * inverse * inverse * position * control_1[0]
-                    + 3 * inverse * position * position * control_2[0]
-                    + position**3 * end[0],
-                    inverse**3 * start[1]
-                    + 3 * inverse * inverse * position * control_1[1]
-                    + 3 * inverse * position * position * control_2[1]
-                    + position**3 * end[1],
-                )
-            )
+        artwork_type = str(artwork.get("type"))
         semantic = str(artwork.get("semantic", "primary"))
         layer = accent_layer if semantic == "accent" else primary_layer
-        width = to_decimal(artwork.get("width_mm", "0.6000"))
-        line_style = str(artwork.get("style", "solid"))
-        keepouts = _copper_keepouts(panel, width) if layer.endswith(".Cu") else ()
-        objects.extend(
-            _render_sampled_path(
-                str(artwork["id"]), sampled_points, layer, width, line_style, keepouts, layout
-            )
-        )
-        if mask_layer and semantic == "accent":
+
+        if artwork_type == "bezier":
+            points = artwork["points"]
+            numeric_points = [(float(to_decimal(x)), float(to_decimal(y))) for x, y in points]
+            start, control_1, control_2, end = numeric_points
+            sampled_points: list[tuple[float, float]] = []
+            for index in range(49):
+                position = index / 48
+                inverse = 1.0 - position
+                sampled_points.append(
+                    (
+                        inverse**3 * start[0]
+                        + 3 * inverse * inverse * position * control_1[0]
+                        + 3 * inverse * position * position * control_2[0]
+                        + position**3 * end[0],
+                        inverse**3 * start[1]
+                        + 3 * inverse * inverse * position * control_1[1]
+                        + 3 * inverse * position * position * control_2[1]
+                        + position**3 * end[1],
+                    )
+                )
+            width = to_decimal(artwork.get("width_mm", "0.6000"))
+            line_style = str(artwork.get("style", "solid"))
+            keepouts = _copper_keepouts(panel, width) if layer.endswith(".Cu") else ()
             objects.extend(
                 _render_sampled_path(
-                    f"{artwork['id']}-mask",
-                    sampled_points,
-                    mask_layer,
-                    width + mask_expansion * 2,
-                    line_style,
-                    keepouts,
-                    layout,
+                    str(artwork["id"]), sampled_points, layer, width, line_style, keepouts, layout
                 )
             )
+            if mask_layer and semantic == "accent":
+                objects.extend(
+                    _render_sampled_path(
+                        f"{artwork['id']}-mask",
+                        sampled_points,
+                        mask_layer,
+                        width + mask_expansion * 2,
+                        line_style,
+                        keepouts,
+                        layout,
+                    )
+                )
+            continue
+
+        if artwork_type == "circle":
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            stroke_width = to_decimal(artwork.get("stroke_width_mm", "0.3000")) if stroke_enabled else Decimal("0")
+            objects.append(
+                _graphic_circle(
+                    str(artwork["id"]),
+                    artwork["x_mm"],
+                    artwork["y_mm"],
+                    artwork["diameter_mm"],
+                    layer,
+                    stroke_width,
+                    fill="solid" if fill_enabled else None,
+                    layout=layout,
+                )
+            )
+            if mask_layer and semantic == "accent":
+                expanded_diameter = to_decimal(artwork["diameter_mm"]) + mask_expansion * 2
+                expanded_stroke = stroke_width + mask_expansion * 2 if stroke_enabled else Decimal("0")
+                objects.append(
+                    _graphic_circle(
+                        f"{artwork['id']}-mask",
+                        artwork["x_mm"],
+                        artwork["y_mm"],
+                        expanded_diameter,
+                        mask_layer,
+                        expanded_stroke,
+                        fill="solid" if fill_enabled else None,
+                        layout=layout,
+                    )
+                )
+            continue
+
+        if artwork_type == "text":
+            text_size = to_decimal(artwork["size_mm"])
+            text_y = to_decimal(artwork["y_mm"])
+            if str(artwork.get("anchor", "baseline-center")) == "baseline-center":
+                text_y -= text_size * Decimal("0.3500")
+            objects.append(
+                _graphic_text(
+                    str(artwork["id"]),
+                    str(artwork["text"]),
+                    artwork["x_mm"],
+                    text_y,
+                    text_size,
+                    panel.style.get("silk_thickness_mm", "0.3000"),
+                    layer,
+                    font_spec(panel).kicad_face,
+                    layout=layout,
+                )
+            )
+            if mask_layer and semantic == "accent":
+                objects.append(
+                    _graphic_text(
+                        f"{artwork['id']}-mask",
+                        str(artwork["text"]),
+                        artwork["x_mm"],
+                        text_y,
+                        text_size,
+                        panel.style.get("silk_thickness_mm", "0.3000"),
+                        mask_layer,
+                        font_spec(panel).kicad_face,
+                        layout=layout,
+                    )
+                )
+            continue
+
+        if artwork_type == "svg":
+            geometry = svg_asset_geometry(panel, artwork)
+            objects.extend(_filled_geometry_objects(str(artwork["id"]), geometry, layer, layout))
+            if mask_layer and semantic == "accent":
+                mask_geometry = (
+                    geometry.buffer(float(mask_expansion), join_style=2)
+                    if mask_expansion > 0
+                    else geometry
+                )
+                objects.extend(
+                    _filled_geometry_objects(
+                        f"{artwork['id']}-mask", mask_geometry, mask_layer, layout
+                    )
+                )
     return objects
 
 

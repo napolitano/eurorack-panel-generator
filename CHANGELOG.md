@@ -7,6 +7,9 @@ first public release is currently targeted at `0.1.0`.
 
 ## [Unreleased]
 
+- Added reusable `circle`, `text`, and external `svg` artwork primitives to `eurorack-panel/v1`.
+- Added a static Quantizer example with extracted SVG pictograms, ring fills/outlines, compact jack labels, and reusable asset references.
+
 ### Added
 
 - YAML as the sole source of truth for Eurorack panel geometry.

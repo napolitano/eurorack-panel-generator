@@ -67,6 +67,7 @@ where their meaning is conventional and unmistakable.
 | `connections.py` | Semantic control-to-jack routing and line-style policy. |
 | `fonts.py` | Exact font selection. |
 | `negative.py` | True inverse glyph geometry. |
+| `svg_assets.py` | Portable external SVG path loading, viewBox scaling and filled-geometry conversion. |
 | `generation.py` | Provenance, timestamps and generated-design license text. |
 | `kicad.py` | Fresh KiCad project/board generation. |
 | `vector.py` | SVG/PDF/DXF rendering. |

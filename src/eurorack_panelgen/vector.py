@@ -12,6 +12,8 @@ from reportlab.pdfgen import canvas
 from .connections import reportlab_dash_pattern, resolve_connections, svg_dash_array
 from .fonts import font_spec, reportlab_font
 from .model import Panel, label_position, label_text_size, to_decimal
+from .negative import simple_polygons
+from .svg_assets import svg_asset_geometry
 
 
 def _algorithm_font_size(algorithm: str, requested_size_mm: float = 3.0) -> float:
@@ -51,6 +53,145 @@ def _draw_svg_connections(drawing: svgwrite.Drawing, panel: Panel) -> None:
         if dash_array:
             attributes["stroke_dasharray"] = dash_array
         drawing.add(drawing.polyline(connection.points, **attributes))
+
+
+def _draw_svg_manual_artwork(drawing: svgwrite.Drawing, panel: Panel) -> None:
+    """Draw freeform Bézier, circle, and external SVG artwork into an SVG."""
+
+    for artwork in panel.artwork:
+        artwork_type = str(artwork.get("type"))
+        if artwork_type == "bezier":
+            points = [
+                (float(to_decimal(x_value)), float(to_decimal(y_value)))
+                for x_value, y_value in artwork["points"]
+            ]
+            start, control_1, control_2, end = points
+            path_data = (
+                f"M {start[0]},{start[1]} C {control_1[0]},{control_1[1]} "
+                f"{control_2[0]},{control_2[1]} {end[0]},{end[1]}"
+            )
+            width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
+            line_style = str(artwork.get("style", "solid"))
+            attributes = {
+                "fill": "none",
+                "stroke": "black",
+                "stroke_width": width_mm,
+                "stroke_linecap": "round",
+            }
+            dash_array = svg_dash_array(line_style, width_mm)
+            if dash_array:
+                attributes["stroke_dasharray"] = dash_array
+            drawing.add(drawing.path(path_data, **attributes))
+            continue
+
+        if artwork_type == "circle":
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            drawing.add(
+                drawing.circle(
+                    (float(to_decimal(artwork["x_mm"])), float(to_decimal(artwork["y_mm"]))),
+                    float(to_decimal(artwork["diameter_mm"])) / 2,
+                    fill="black" if fill_enabled else "none",
+                    stroke="black" if stroke_enabled else "none",
+                    stroke_width=(
+                        float(to_decimal(artwork.get("stroke_width_mm", "0.3000")))
+                        if stroke_enabled
+                        else 0
+                    ),
+                )
+            )
+            continue
+
+        if artwork_type == "text":
+            font = font_spec(panel)
+            attributes = {
+                "text_anchor": "middle",
+                "font_size": float(to_decimal(artwork["size_mm"])),
+                "font_family": font.family,
+                "font_weight": font.weight,
+            }
+            if str(artwork.get("anchor", "baseline-center")) == "center":
+                attributes["dominant_baseline"] = "middle"
+            drawing.add(
+                drawing.text(
+                    str(artwork["text"]),
+                    insert=(
+                        float(to_decimal(artwork["x_mm"])),
+                        float(to_decimal(artwork["y_mm"])),
+                    ),
+                    **attributes,
+                )
+            )
+            continue
+
+        if artwork_type == "svg":
+            geometry = svg_asset_geometry(panel, artwork)
+            for polygon in simple_polygons(geometry):
+                drawing.add(drawing.polygon(list(polygon.exterior.coords)[:-1], fill="black"))
+
+
+def _draw_pdf_manual_artwork(pdf: canvas.Canvas, panel: Panel) -> None:
+    """Draw freeform Bézier, circle, and external SVG artwork into a PDF."""
+
+    for artwork in panel.artwork:
+        artwork_type = str(artwork.get("type"))
+        if artwork_type == "bezier":
+            points = [
+                (float(to_decimal(x_value)) * mm, float(to_decimal(y_value)) * mm)
+                for x_value, y_value in artwork["points"]
+            ]
+            line_width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
+            pdf.setLineWidth(line_width_mm * mm)
+            dash_pattern = reportlab_dash_pattern(
+                str(artwork.get("style", "solid")), line_width_mm
+            )
+            pdf.setDash(*([value * mm for value in dash_pattern] if dash_pattern else []))
+            path_object = pdf.beginPath()
+            path_object.moveTo(*points[0])
+            path_object.curveTo(*points[1], *points[2], *points[3])
+            pdf.drawPath(path_object, stroke=1, fill=0)
+            continue
+
+        if artwork_type == "circle":
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            pdf.setLineWidth(float(to_decimal(artwork.get("stroke_width_mm", "0.3000"))) * mm)
+            pdf.circle(
+                float(to_decimal(artwork["x_mm"])) * mm,
+                float(to_decimal(artwork["y_mm"])) * mm,
+                float(to_decimal(artwork["diameter_mm"])) / 2 * mm,
+                stroke=1 if stroke_enabled else 0,
+                fill=1 if fill_enabled else 0,
+            )
+            continue
+
+        if artwork_type == "text":
+            font_name = reportlab_font(panel)
+            text_size = float(to_decimal(artwork["size_mm"]))
+            text_y = float(to_decimal(artwork["y_mm"]))
+            if str(artwork.get("anchor", "baseline-center")) == "center":
+                text_y += text_size * 0.35
+            pdf.setFont(font_name, text_size * mm)
+            pdf.drawCentredString(
+                float(to_decimal(artwork["x_mm"])) * mm,
+                text_y * mm,
+                str(artwork["text"]),
+            )
+            continue
+
+        if artwork_type == "svg":
+            geometry = svg_asset_geometry(panel, artwork)
+            for polygon in simple_polygons(geometry):
+                path_object = pdf.beginPath()
+                points = list(polygon.exterior.coords)[:-1]
+                if not points:
+                    continue
+                path_object.moveTo(points[0][0] * mm, points[0][1] * mm)
+                for x_value, y_value in points[1:]:
+                    path_object.lineTo(x_value * mm, y_value * mm)
+                path_object.close()
+                pdf.drawPath(path_object, stroke=0, fill=1)
+    pdf.setDash()
 
 
 def draw_svg(
@@ -94,31 +235,7 @@ def draw_svg(
 
     if not cut_only:
         _draw_svg_connections(drawing, panel)
-        for artwork in panel.artwork:
-            if artwork.get("type") != "bezier":
-                continue
-            points = [
-                (float(to_decimal(x_value)), float(to_decimal(y_value)))
-                for x_value, y_value in artwork["points"]
-            ]
-            # SVG cubic path preserves freeform artwork without sampling.
-            start, control_1, control_2, end = points
-            path_data = (
-                f"M {start[0]},{start[1]} C {control_1[0]},{control_1[1]} "
-                f"{control_2[0]},{control_2[1]} {end[0]},{end[1]}"
-            )
-            width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
-            line_style = str(artwork.get("style", "solid"))
-            attributes = {
-                "fill": "none",
-                "stroke": "black",
-                "stroke_width": width_mm,
-                "stroke_linecap": "round",
-            }
-            dash_array = svg_dash_array(line_style, width_mm)
-            if dash_array:
-                attributes["stroke_dasharray"] = dash_array
-            drawing.add(drawing.path(path_data, **attributes))
+        _draw_svg_manual_artwork(drawing, panel)
 
         for element in panel.elements:
             label = element.raw.get("label")
@@ -259,22 +376,7 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
     pdf.setFillColorRGB(0, 0, 0)
     _draw_pdf_connections(pdf, panel)
 
-    for artwork in panel.artwork:
-        if artwork.get("type") != "bezier":
-            continue
-        points = [
-            (float(to_decimal(x_value)) * mm, float(to_decimal(y_value)) * mm)
-            for x_value, y_value in artwork["points"]
-        ]
-        line_width_mm = float(to_decimal(artwork.get("width_mm", "0.6000")))
-        pdf.setLineWidth(line_width_mm * mm)
-        dash_pattern = reportlab_dash_pattern(str(artwork.get("style", "solid")), line_width_mm)
-        pdf.setDash(*([value * mm for value in dash_pattern] if dash_pattern else []))
-        path_object = pdf.beginPath()
-        path_object.moveTo(*points[0])
-        path_object.curveTo(*points[1], *points[2], *points[3])
-        pdf.drawPath(path_object, stroke=1, fill=0)
-    pdf.setDash()
+    _draw_pdf_manual_artwork(pdf, panel)
 
     for element in panel.elements:
         label = element.raw.get("label")

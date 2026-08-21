@@ -653,6 +653,94 @@ python panelgen.py build \
 
 The result uses the built-in `kicad-standard` variant and contains no synthetic bank or algorithm name.
 
+## Artwork primitives and external SVG assets
+
+`artwork` is for visible panel graphics that are not mechanical openings and are not generated from a jack-to-control `connection`. Every artwork entry has a stable `id` and may select `semantic: primary` or `semantic: accent`. The semantic role is mapped by the selected manufacturing variant, for example to `F.SilkS` or to ENIG copper plus a solder-mask opening.
+
+The current schema supports four artwork types: `bezier`, `circle`, `text`, and `svg`.
+
+### `circle`
+
+Use `circle` for rings, filled button backgrounds, calibration marks, or other circular graphics that are not mechanical holes.
+
+```yaml
+artwork:
+  - id: note-ring-01
+    type: circle
+    semantic: primary
+    x_mm: "44.3000"
+    y_mm: "34.8600"
+    diameter_mm: "7.6200"
+    fill: true
+    stroke: true
+    stroke_width_mm: "0.4000"
+```
+
+Fields:
+
+- `x_mm`, `y_mm`: circle center in panel coordinates.
+- `diameter_mm`: visible artwork diameter.
+- `fill`: optional, default `false`.
+- `stroke`: optional, default `true`.
+- `stroke_width_mm`: optional, default `0.3000`; must be positive when `stroke` is enabled.
+- At least one of `fill` and `stroke` must be enabled.
+
+A filled circle does not create a mechanical opening. If a physical button or LED is located at the same center, define that separately under `elements`.
+
+### `text`
+
+Use `text` for free-standing labels that are not attached to an `element`, such as channel headings.
+
+```yaml
+  - id: channel-a-label
+    type: text
+    semantic: primary
+    text: Channel A
+    x_mm: "12.5500"
+    y_mm: "77.4050"
+    size_mm: "4.0000"
+    anchor: baseline-center
+```
+
+`anchor` can be `baseline-center` or `center`. `baseline-center` is useful when converting coordinates from SVG or other typography sources whose `y` coordinate is a text baseline.
+
+### `svg`
+
+Use `svg` for reusable filled vector artwork. External assets are deliberately referenced from YAML rather than embedded as long inline path strings.
+
+```yaml
+  - id: note-icon-01
+    type: svg
+    semantic: primary
+    file: assets/note-01.svg
+    x_mm: "32.6400"
+    y_mm: "33.3600"
+    width_mm: "3.0000"
+    height_mm: "3.0000"
+    anchor: top-left
+```
+
+Rules:
+
+- `file` must be a relative `.svg` path below the directory containing `panel.yaml`.
+- Absolute paths and `..` escapes outside the panel source directory are rejected. This keeps panel projects portable and safe for submodule/CI use.
+- `x_mm` and `y_mm` position the target rectangle.
+- `width_mm` and `height_mm` define the exact physical size on the panel.
+- `anchor` is `top-left` by default and may also be `center`.
+- The SVG must contain a `viewBox`, or explicit width/height values in millimeters.
+- The current `eurorack-panel/v1` SVG subset renders **filled `<path>` geometry**. Path curves and arcs are flattened deterministically for KiCad polygon output. Stroke-only SVG artwork should be expressed with native panel primitives or converted to filled paths first.
+- SVG colors are not manufacturing colors. The YAML `semantic` role controls the actual KiCad/fabrication layer.
+
+For legacy designs that embed path strings directly in source code, the preferred migration is:
+
+1. Extract each logical pictogram into its own `.svg` file.
+2. Preserve the source `viewBox`/coordinate system.
+3. Store the files beside the panel definition, normally under `assets/`.
+4. Reference each asset from YAML using `type: svg` and explicit millimeter placement.
+5. Validate the converted geometry against the legacy design before deleting the old inline representation.
+
+The `examples/quantizer/` fixture demonstrates this migration with twelve extracted note pictograms, their original filled/outlined button-ring backgrounds, and the source logo as separately referenced vector assets.
+
 <p align="center">
   From Munich with 🖤
 </p>

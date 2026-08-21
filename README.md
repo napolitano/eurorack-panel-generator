@@ -224,6 +224,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Manufacturing
 corresponding tests and documentation. Security-sensitive reports belong through the process in
 [SECURITY.md](SECURITY.md), not in a public issue.
 
+## Reusable vector artwork
+
+Panel definitions can reference external SVG assets instead of carrying large inline path strings. This is intended for module logos, pictograms, scale symbols, and other reusable vector artwork. Simple circular fills/outlines and free-standing text are native YAML artwork primitives. See [`examples/quantizer/`](examples/quantizer/) and the [YAML Reference](docs/yaml-reference.md#artwork-primitives-and-external-svg-assets).
+
 <p align="center">
   From Munich with 🖤
 </p>

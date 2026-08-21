@@ -44,6 +44,8 @@ SUPPORTED_ELEMENT_TYPES = {
 CONTROL_ELEMENT_TYPES = {"potentiometer", "encoder", "button", "switch"}
 CONNECTION_PATH_TYPES = {"bezier", "rounded", "wurly"}
 CONNECTION_LINE_STYLES = {"solid", "dashed", "dotted"}
+SUPPORTED_ARTWORK_TYPES = {"bezier", "circle", "svg", "text"}
+ARTWORK_SEMANTICS = {"primary", "accent"}
 
 
 def to_decimal(value: Any) -> Decimal:
@@ -286,6 +288,78 @@ def validate_panel(panel: Panel) -> None:
                     raise ValueError(f"{element.id}: output background exceeds panel boundary")
 
         _validate_connection(panel, element, indexed_elements)
+
+    artwork_ids: set[str] = set()
+    for artwork in panel.artwork:
+        artwork_id = str(artwork.get("id", ""))
+        artwork_type = str(artwork.get("type", ""))
+        if not artwork_id:
+            raise ValueError("artwork.id is required")
+        if artwork_id in artwork_ids:
+            raise ValueError(f"duplicate artwork id {artwork_id!r}")
+        artwork_ids.add(artwork_id)
+        if artwork_type not in SUPPORTED_ARTWORK_TYPES:
+            raise ValueError(f"{artwork_id}: unsupported artwork type {artwork_type!r}")
+        semantic = str(artwork.get("semantic", "primary"))
+        if semantic not in ARTWORK_SEMANTICS:
+            raise ValueError(f"{artwork_id}: artwork.semantic must be primary or accent")
+
+        if artwork_type == "bezier":
+            points = artwork.get("points", [])
+            if not isinstance(points, list) or len(points) != 4:
+                raise ValueError(f"{artwork_id}: bezier artwork requires exactly four points")
+            if to_decimal(artwork.get("width_mm", "0.6000")) <= 0:
+                raise ValueError(f"{artwork_id}: width_mm must be positive")
+            if str(artwork.get("style", "solid")) not in CONNECTION_LINE_STYLES:
+                raise ValueError(f"{artwork_id}: invalid line style")
+
+        elif artwork_type == "circle":
+            diameter = to_decimal(artwork["diameter_mm"])
+            x_position = to_decimal(artwork["x_mm"])
+            y_position = to_decimal(artwork["y_mm"])
+            if diameter <= 0:
+                raise ValueError(f"{artwork_id}: diameter_mm must be positive")
+            radius = diameter / 2
+            if (
+                x_position - radius < 0
+                or x_position + radius > panel.width_mm
+                or y_position - radius < 0
+                or y_position + radius > panel.height_mm
+            ):
+                raise ValueError(f"{artwork_id}: circle artwork exceeds panel boundary")
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            if not fill_enabled and not stroke_enabled:
+                raise ValueError(f"{artwork_id}: circle must enable fill and/or stroke")
+            if stroke_enabled and to_decimal(artwork.get("stroke_width_mm", "0.3000")) <= 0:
+                raise ValueError(f"{artwork_id}: stroke_width_mm must be positive")
+
+        elif artwork_type == "text":
+            if not str(artwork.get("text", "")):
+                raise ValueError(f"{artwork_id}: text artwork requires non-empty text")
+            if to_decimal(artwork["size_mm"]) <= 0:
+                raise ValueError(f"{artwork_id}: size_mm must be positive")
+            anchor = str(artwork.get("anchor", "baseline-center"))
+            if anchor not in {"baseline-center", "center"}:
+                raise ValueError(f"{artwork_id}: text anchor must be baseline-center or center")
+
+        elif artwork_type == "svg":
+            from .svg_assets import resolve_svg_asset_path
+
+            resolve_svg_asset_path(panel, artwork)
+            width = to_decimal(artwork["width_mm"])
+            height = to_decimal(artwork["height_mm"])
+            if width <= 0 or height <= 0:
+                raise ValueError(f"{artwork_id}: width_mm and height_mm must be positive")
+            anchor = str(artwork.get("anchor", "top-left"))
+            if anchor not in {"top-left", "center"}:
+                raise ValueError(f"{artwork_id}: anchor must be top-left or center")
+            x_position = to_decimal(artwork["x_mm"])
+            y_position = to_decimal(artwork["y_mm"])
+            left = x_position - width / 2 if anchor == "center" else x_position
+            top = y_position - height / 2 if anchor == "center" else y_position
+            if left < 0 or top < 0 or left + width > panel.width_mm or top + height > panel.height_mm:
+                raise ValueError(f"{artwork_id}: SVG placement rectangle exceeds panel boundary")
 
     for index, first_element in enumerate(panel.elements):
         for second_element in panel.elements[index + 1 :]:

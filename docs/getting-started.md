@@ -250,6 +250,28 @@ order
 For embedding the tool in a module repository, use the dedicated
 [Best-Practice Submodule Integration](https://github.com/napolitano/eurorack-panel-generator/blob/main/integration/README.md) guide.
 
+## Static panel with reusable SVG artwork
+
+For a static module with no algorithms and no custom manufacturing variants, only `panel.yaml` is required. External artwork stays next to that file:
+
+```text
+frontpanel/
+├── panel.yaml
+└── assets/
+    ├── icon-a.svg
+    └── icon-b.svg
+```
+
+Build it with the built-in KiCad Standard variant:
+
+```bash
+python panelgen.py build \
+  --panel frontpanel/panel.yaml \
+  --output-dir build/frontpanel
+```
+
+The Quantizer example under `examples/quantizer/` is a complete reference for this pattern, including ring graphics and SVG pictograms extracted from a legacy Python faceplate generator.
+
 <p align="center">
   From Munich with 🖤
 </p>
