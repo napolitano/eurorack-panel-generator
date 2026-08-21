@@ -62,7 +62,7 @@ where their meaning is conventional and unmistakable.
 
 | Module | Responsibility |
 | --- | --- |
-| `cli.py` | CLI, build matrix, collision policy and managed output ownership. |
+| `cli.py` | CLI, panel-alternative expansion, collision policy and managed output ownership. |
 | `model.py` | Typed panel model, millimeter semantics and validation. |
 | `connections.py` | Semantic control-to-jack routing and line-style policy. |
 | `fonts.py` | Exact font selection. |

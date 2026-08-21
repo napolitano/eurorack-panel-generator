@@ -4,13 +4,13 @@ Panelgen is intentionally demonstrated with more than one project shape. The exa
 
 ## Pattern 1: static panel — Quantizer
 
-`examples/quantizer/` demonstrates the minimum normal workflow:
+`examples/FreeModular/Quantizer/` demonstrates the minimum normal workflow:
 
 ```text
-examples/quantizer/
+examples/FreeModular/Quantizer/
 ├── panel.yaml
 └── assets/
-    ├── free-modular-logo.svg
+    ├── mode-symbol.svg
     └── note-01.svg ... note-12.svg
 ```
 
@@ -18,11 +18,11 @@ Build:
 
 ```bash
 python panelgen.py build \
-  --panel examples/quantizer/panel.yaml \
+  --panel examples/FreeModular/Quantizer/panel.yaml \
   --output-dir build/quantizer
 ```
 
-No `algorithms.yaml` and no variant directory are involved. Panelgen therefore generates exactly one panel with the built-in **KiCad Standard** variant.
+No `alternatives.yaml` and no variant directory are involved. Panelgen therefore generates exactly one panel with the built-in **KiCad Standard** variant.
 
 This fixture demonstrates:
 
@@ -57,22 +57,22 @@ panelgen build \
 
 This produces one panel identity through every selected output policy.
 
-## Pattern 3: matrix-driven panel — Drift fixture
+## Pattern 3: alternative-derived panel — Drift fixture
 
-`examples/drift/` demonstrates the optional build-matrix mechanism:
+`examples/FreeModular/Drift/` demonstrates the optional build-matrix mechanism:
 
 ```text
-examples/drift/
+examples/FreeModular/Drift/
 ├── panel.yaml
-├── algorithms.yaml
+├── alternatives.yaml
 └── variants/
 ```
 
 ```bash
 panelgen build \
-  --panel examples/drift/panel.yaml \
-  --algorithms examples/drift/algorithms.yaml \
-  --variants examples/drift/variants \
+  --panel examples/FreeModular/Drift/panel.yaml \
+  --alternatives examples/FreeModular/Drift/alternatives.yaml \
+  --variants examples/FreeModular/Drift/variants \
   --output-dir build/matrix-example
 ```
 
@@ -80,14 +80,14 @@ That fixture deliberately generates many targets so CI can qualify matrix naming
 
 The presence of this fixture does **not** mean algorithms are required or that panelgen is designed specifically for Drift.
 
-## Pattern 4: identity matrix with default KiCad output
+## Pattern 4: panel alternatives with default KiCad output
 
-A project can use a build matrix without defining variants:
+A project can use a alternative set without defining variants:
 
 ```bash
 panelgen build \
   --panel frontpanel/panel.yaml \
-  --algorithms frontpanel/algorithms.yaml \
+  --alternatives frontpanel/alternatives.yaml \
   --output-dir build/frontpanels
 ```
 
@@ -102,8 +102,8 @@ Use the least complex input set that expresses the panel:
 | One normal panel | `panel.yaml` |
 | One panel with logos/pictograms | `panel.yaml` + referenced assets |
 | One panel with custom manufacturing outputs | `panel.yaml` + `variants/` |
-| Multiple labeled editions | `panel.yaml` + `algorithms.yaml` |
-| Multiple labeled editions and outputs | `panel.yaml` + `algorithms.yaml` + `variants/` |
+| Multiple labeled editions | `panel.yaml` + `alternatives.yaml` |
+| Multiple labeled editions and outputs | `panel.yaml` + `alternatives.yaml` + `variants/` |
 
 Do not create dummy matrices or dummy variant files merely to satisfy the tool; they are not required.
 

@@ -15,6 +15,7 @@ PAGES = {
     "examples.md": "Examples-and-Usage-Patterns.md",
     "cli-reference.md": "CLI-Reference.md",
     "concepts.md": "Core-Concepts.md",
+    "alternatives.md": "Alternatives.md",
     "yaml-reference.md": "YAML-Reference.md",
     "variants.md": "Variants.md",
     "manufacturing.md": "Manufacturing.md",

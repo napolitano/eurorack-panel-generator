@@ -26,9 +26,9 @@ panelgen removes only paths recorded as panelgen-managed.
 A reusable submodule should not guess where a host repository wants artifacts. The explicit directory
 also lets panelgen enforce contained path ownership.
 
-## Do I need an `algorithms.yaml` file?
+## Do I need an `alternatives.yaml` file?
 
-No. Most static panels do not. Supply `--algorithms` only when one mechanical panel definition intentionally expands into multiple labeled build targets. Without it, panelgen produces a normal static panel.
+No. Most static panels do not. Supply `--alternatives` only when one mechanical panel definition intentionally expands into multiple labeled build targets. Without it, panelgen produces a normal static panel.
 
 ## Do I need a `variants/` directory?
 

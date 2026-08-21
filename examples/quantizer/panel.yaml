@@ -806,22 +806,13 @@ artwork:
   width_mm: '3.0000'
   height_mm: '3.0000'
   anchor: top-left
-- id: free-modular-logo
-  type: svg
-  semantic: primary
-  file: assets/free-modular-logo.svg
-  x_mm: '17.7500'
-  y_mm: '119.5000'
-  width_mm: '15.0000'
-  height_mm: '6.9822'
-  anchor: top-left
 - id: channel-a-label
   type: text
   semantic: primary
   text: Channel A
   x_mm: '12.5500'
   y_mm: '77.4050'
-  size_mm: '4.0000'
+  size_mm: '3.0000'
   anchor: baseline-center
 - id: channel-b-label
   type: text
@@ -829,5 +820,5 @@ artwork:
   text: Channel B
   x_mm: '37.9500'
   y_mm: '77.4050'
-  size_mm: '4.0000'
+  size_mm: '3.0000'
   anchor: baseline-center

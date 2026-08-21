@@ -17,12 +17,12 @@ Panelgen has one required project input: `panel.yaml`. Other inputs extend the b
 | --- | --- | --- |
 | `panel.yaml` | yes | Physical panel, labels, typography, artwork, metadata, and licensing policy. |
 | referenced SVG/font assets | no | Reusable graphics or exact project-owned fonts. |
-| `algorithms.yaml` | no | Expand one panel into multiple labeled matrix entries. |
+| `alternatives.yaml` | no | Expand one panel into multiple labeled matrix entries. |
 | `variants/*.yaml` | no | Replace the built-in KiCad Standard output with explicit output/manufacturing policies. |
 
 A static panel is therefore a complete first-class project, not a degenerate identity matrix.
 
-> **Naming note:** the current optional matrix file and CLI flag are named `algorithms.yaml` / `--algorithms` because that feature was introduced for algorithm-labeled panel editions. They are an optional build-expansion mechanism, not a requirement or the core abstraction of panelgen.
+> **Naming note:** the current optional matrix file and CLI flag are named `alternatives.yaml` / `--alternatives` because that feature was introduced for alternative-labeled panel editions. They are an optional build-expansion mechanism, not a requirement or the core abstraction of panelgen.
 
 ## 1. Coordinate and number conventions
 
@@ -155,7 +155,7 @@ workstation.
 
 ## 6. `identity`
 
-`identity` positions panel identity text. The module identity is part of every build. The `algorithm` identity is optional and is only rendered when an `algorithms.yaml` matrix is supplied; static panels do not need it.
+`identity` positions panel identity text. The module identity is part of every build. The `alternative` identity is optional and is rendered only when a resolved alternative has a display name; static base panels do not need it.
 
 ```yaml
 identity:
@@ -163,7 +163,7 @@ identity:
     x_mm: "10.0000"
     y_mm: "10.0000"
     anchor: baseline
-  algorithm:
+  alternative:
     x_mm: "10.0000"
     y_mm: "121.0000"
     anchor: baseline
@@ -177,7 +177,7 @@ Each entry accepts:
 | `y_mm` | no | mm | Vertical text reference point. |
 | `anchor` | no | `baseline`, `center` | Vertical interpretation of the supplied position. |
 
-The current renderer centers identity text horizontally around `x_mm`. The module name comes from `panel.name`. When a build matrix is supplied, the optional algorithm text comes from `algorithms.yaml`; without a matrix, no dummy or empty algorithm label is generated.
+The current renderer centers identity text horizontally around `x_mm`. The module name comes from `panel.name`. When an alternative is resolved, its `name` can be rendered at the optional `identity.alternative` position. A static base-panel build does not generate a synthetic alternative label.
 
 ## 7. `style`
 
@@ -187,7 +187,7 @@ Example:
 style:
   font_id: ubuntu_medium
   title_size_mm: "4.6000"
-  algorithm_size_mm: "3.0000"
+  alternative_size_mm: "3.0000"
   label_size_mm: "2.1000"
   silk_thickness_mm: "0.3000"
   link_width_mm: "0.6000"
@@ -203,7 +203,7 @@ style:
 | --- | --- | --- |
 | `font_id` | yes | ID from the `fonts` registry. |
 | `title_size_mm` | yes | Module-name text size. |
-| `algorithm_size_mm` | yes | Algorithm-name text size before any narrow-panel fit adjustment. |
+| `alternative_size_mm` | yes | Optional alternative-name text size before any narrow-panel fit adjustment. |
 | `label_size_mm` | yes | Functional label size. |
 | `silk_thickness_mm` | yes | Stroke thickness used for generated KiCad text. |
 | `link_width_mm` | no | Default connection-line thickness when a `connection` does not specify `width_mm`; default `0.6000`. |
@@ -314,6 +314,22 @@ Keys:
 
 Without `offset_mm`, automatic placement is derived from visible hardware geometry plus the
 corresponding style gap.
+
+A label can override the panel-wide `style.label_size_mm` directly. This is useful for dense panels:
+
+```yaml
+- id: shift
+  type: button
+  x_mm: "7.4700"
+  y_mm: "64.0700"
+  diameter_mm: "5.1000"
+  label:
+    text: Shift
+    placement: below
+    size_mm: "2.0000"
+```
+
+Free-standing `artwork` text uses its own mandatory `size_mm`, for example `2.7500` for a channel heading.
 
 ### 8.4 Inverse output-jack backing
 
@@ -511,33 +527,59 @@ states that this is an additional permission and does not alter the standard CC 
 This mechanism is intended as a precise project policy, not legal advice. The copyright holder remains
 responsible for choosing terms they have the right to grant.
 
-## 12. `algorithms.yaml`
+## 12. `alternatives.yaml`
 
-Panel geometry and algorithm names are separated deliberately.
+`alternatives.yaml` is optional. It derives related front-panel designs from one base `panel.yaml`; it is not an algorithm registry. Each alternative may deeply override normal mapping sections and may modify, add, or remove `elements` and `artwork` by stable ID. The fully resolved panel is validated again before rendering.
 
 ```yaml
-schema: eurorack-panel-algorithms/v1
-banks:
-  classic:
-    - Perlin
-    - Brownian
-    - Bezier
-    - LFO
-  organic:
-    - Fractal
-    - Vector
-```
+schema: eurorack-panel-alternatives/v1
 
-Exact contract:
+alternatives:
+  - id: performance
+    name: Performance
+    output_dir: editions/performance
+
+    overrides:
+      metadata:
+        revision: Performance
+      elements:
+        cutoff_cv:
+          label:
+            text: FM
+            size_mm: "1.8000"
+      artwork:
+        mode-title:
+          text: Performance
+
+    remove:
+      artwork:
+        - legacy-marker
+
+    add:
+      artwork:
+        - id: signal-flow
+          type: arrow
+          semantic: accent
+          start: ["10.0000", "70.0000"]
+          end: ["24.0000", "70.0000"]
+          width_mm: "0.4000"
+          head: end
+```
 
 | Key | Required | Meaning |
 | --- | --- | --- |
-| `schema` | yes | Exactly `eurorack-panel-algorithms/v1`. |
-| `banks` | yes | Non-empty mapping of stable bank IDs to non-empty algorithm-name lists. |
+| `schema` | yes | Exactly `eurorack-panel-alternatives/v1`. |
+| `alternatives` | yes | Non-empty list of derived panel definitions. |
+| `alternatives[].id` | yes | Stable unique alternative ID. |
+| `alternatives[].name` | no | Human-readable display identity; defaults to `id`. |
+| `alternatives[].output_dir` | no | Relative output root for this alternative. |
+| `alternatives[].overrides` | no | Deep top-level patches plus ID-addressed `elements`/`artwork` patches. |
+| `alternatives[].add` | no | New `elements` and/or `artwork` entries. |
+| `alternatives[].remove` | no | Lists of existing element/artwork IDs to remove. |
 
-Bank IDs must be non-empty strings. Algorithm display names must be non-empty and unique within their
-bank. Bank and algorithm names are slugged for output paths while the display string is used on the
-panel.
+Unknown IDs in `overrides` or `remove` are errors. Added IDs must not collide with existing IDs. This strictness makes base-panel refactors fail visibly instead of silently producing partially applied derived designs.
+
+For the complete derivation model and examples, see [Panel Alternatives](alternatives.md).
 
 ## 13. Variant YAML files
 
@@ -604,7 +646,7 @@ frontpanel/
 └── panel.yaml
 ```
 
-With that input, `panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel` generates one KiCad Standard PCB project. Add `algorithms.yaml` only for matrix-driven identity labels and a `variants/` directory only for explicit alternate output policies.
+With that input, `panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel` generates one KiCad Standard PCB project. Add `alternatives.yaml` only when related panel designs should be derived from the base definition, and add a `variants/` directory only for explicit alternate output/manufacturing policies.
 
 `panel.yaml`:
 
@@ -628,7 +670,7 @@ identity:
 style:
   font_id: ubuntu_medium
   title_size_mm: "4.6000"
-  algorithm_size_mm: "3.0000"  # harmless default; used only when algorithms are supplied
+  alternative_size_mm: "3.0000"  # harmless default; used only when algorithms are supplied
   label_size_mm: "2.1000"
   silk_thickness_mm: "0.3000"
 elements:
@@ -653,7 +695,7 @@ elements:
       corner_radius_mm: "2.0000"
 ```
 
-Optional algorithm and variant inputs can be added later without changing `panel.yaml`.
+Optional alternative definitions and manufacturing variants can be added later without duplicating the base `panel.yaml`.
 
 Minimal build:
 
@@ -663,13 +705,13 @@ python panelgen.py build \
   --output-dir build/frontpanels
 ```
 
-The result uses the built-in `kicad-standard` variant and contains no synthetic bank or algorithm name.
+The result uses the built-in `kicad-standard` variant and contains no synthetic bank, algorithm, or alternative identity.
 
 ## Artwork primitives and external SVG assets
 
 `artwork` is for visible panel graphics that are not mechanical openings and are not generated from a jack-to-control `connection`. Every artwork entry has a stable `id` and may select `semantic: primary` or `semantic: accent`. The semantic role is mapped by the selected manufacturing variant, for example to `F.SilkS` or to ENIG copper plus a solder-mask opening.
 
-The current schema supports four artwork types: `bezier`, `circle`, `text`, and `svg`.
+The current schema supports seven artwork types: `line`, `rectangle`, `circle`, `arrow`, `bezier`, `text`, and `svg`.
 
 ### `circle`
 
@@ -751,7 +793,7 @@ For legacy designs that embed path strings directly in source code, the preferre
 4. Reference each asset from YAML using `type: svg` and explicit millimeter placement.
 5. Validate the converted geometry against the legacy design before deleting the old inline representation.
 
-The `examples/quantizer/` fixture demonstrates this migration with twelve extracted note pictograms, their original filled/outlined button-ring backgrounds, and the source logo as separately referenced vector assets.
+The `examples/FreeModular/Quantizer/` fixture demonstrates this migration with twelve extracted note pictograms, their original filled/outlined button-ring backgrounds, and the source logo as separately referenced vector assets.
 
 <p align="center">
   From Munich with 🖤

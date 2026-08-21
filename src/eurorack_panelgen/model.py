@@ -40,11 +40,14 @@ SUPPORTED_ELEMENT_TYPES = {
     "button",
     "switch",
     "hole",
+    "display",
+    "connector",
+    "cutout",
 }
 CONTROL_ELEMENT_TYPES = {"potentiometer", "encoder", "button", "switch"}
 CONNECTION_PATH_TYPES = {"bezier", "rounded", "wurly"}
 CONNECTION_LINE_STYLES = {"solid", "dashed", "dotted"}
-SUPPORTED_ARTWORK_TYPES = {"bezier", "circle", "svg", "text"}
+SUPPORTED_ARTWORK_TYPES = {"bezier", "line", "rectangle", "circle", "arrow", "svg", "text"}
 ARTWORK_SEMANTICS = {"primary", "accent"}
 
 
@@ -70,7 +73,7 @@ def eurorack_3u_width(hp: int, explicit_width: Any | None = None) -> Decimal:
 
 @dataclass(frozen=True)
 class Element:
-    """One physical front-panel element with a circular mechanical opening."""
+    """One physical front-panel element with a circle, rectangle, or slot opening."""
 
     id: str
     type: str
@@ -78,6 +81,24 @@ class Element:
     y_mm: Decimal
     diameter_mm: Decimal
     raw: dict[str, Any]
+
+    @property
+    def shape(self) -> str:
+        """Return the mechanical opening shape (circle, rectangle, or slot)."""
+
+        return str(self.raw.get("shape", "circle"))
+
+    @property
+    def opening_width_mm(self) -> Decimal:
+        """Return the physical opening width in millimeters."""
+
+        return to_decimal(self.raw.get("width_mm", self.diameter_mm))
+
+    @property
+    def opening_height_mm(self) -> Decimal:
+        """Return the physical opening height in millimeters."""
+
+        return to_decimal(self.raw.get("height_mm", self.diameter_mm))
 
 
 @dataclass(frozen=True)
@@ -114,26 +135,35 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
     return data
 
 
-def load_panel(path: str | Path) -> Panel:
-    """Load and semantically validate a ``eurorack-panel/v1`` panel definition."""
+def load_panel_mapping(raw_panel: dict[str, Any], source_dir: str | Path) -> Panel:
+    """Build and validate a panel model from an already loaded YAML mapping."""
 
-    source_path = Path(path)
-    raw_panel = load_yaml(source_path)
     if raw_panel.get("schema") != "eurorack-panel/v1":
         raise ValueError("unsupported panel schema")
-
     panel_settings = raw_panel["panel"]
-    elements = tuple(
-        Element(
-            id=str(item["id"]),
-            type=str(item["type"]),
-            x_mm=to_decimal(item["x_mm"]),
-            y_mm=to_decimal(item["y_mm"]),
-            diameter_mm=to_decimal(item["diameter_mm"]),
-            raw=item,
+
+    elements: list[Element] = []
+    for item in raw_panel.get("elements", []):
+        shape = str(item.get("shape", "circle"))
+        if shape == "circle":
+            diameter = to_decimal(item["diameter_mm"])
+        elif shape in {"rectangle", "slot"}:
+            width = to_decimal(item["width_mm"])
+            height = to_decimal(item["height_mm"])
+            diameter = max(width, height)
+        else:
+            raise ValueError(f"{item.get('id', '<unnamed>')}: unsupported opening shape {shape!r}")
+        elements.append(
+            Element(
+                id=str(item["id"]),
+                type=str(item["type"]),
+                x_mm=to_decimal(item["x_mm"]),
+                y_mm=to_decimal(item["y_mm"]),
+                diameter_mm=diameter,
+                raw=item,
+            )
         )
-        for item in raw_panel.get("elements", [])
-    )
+
     panel = Panel(
         id=str(panel_settings["id"]),
         name=str(panel_settings["name"]),
@@ -144,13 +174,20 @@ def load_panel(path: str | Path) -> Panel:
         thickness_mm=to_decimal(panel_settings["thickness_mm"]),
         fonts=raw_panel.get("fonts", {}),
         style=raw_panel.get("style", {}),
-        elements=elements,
+        elements=tuple(elements),
         artwork=tuple(raw_panel.get("artwork", [])),
         raw=raw_panel,
-        source_dir=source_path.resolve().parent,
+        source_dir=Path(source_dir).resolve(),
     )
     validate_panel(panel)
     return panel
+
+
+def load_panel(path: str | Path) -> Panel:
+    """Load and semantically validate a ``eurorack-panel/v1`` panel definition."""
+
+    source_path = Path(path)
+    return load_panel_mapping(load_yaml(source_path), source_path.resolve().parent)
 
 
 def _validate_connection(panel: Panel, jack: Element, element_ids: dict[str, Element]) -> None:
@@ -192,13 +229,43 @@ def _validate_connection(panel: Panel, jack: Element, element_ids: dict[str, Ele
             raise ValueError(f"{jack.id}: connection.waves must be at least 1")
 
 
+
+def _mechanical_opening_geometry(element: Element):
+    """Return an exact-enough Shapely geometry for overlap validation of one opening."""
+
+    from shapely.geometry import LineString, Point, box
+
+    center_x = float(element.x_mm)
+    center_y = float(element.y_mm)
+    width = float(element.opening_width_mm)
+    height = float(element.opening_height_mm)
+
+    if element.shape == "circle":
+        return Point(center_x, center_y).buffer(width / 2, quad_segs=32)
+    if element.shape == "rectangle":
+        return box(center_x - width / 2, center_y - height / 2, center_x + width / 2, center_y + height / 2)
+    if element.shape == "slot":
+        if width >= height:
+            half_axis = max(0.0, (width - height) / 2)
+            return LineString([(center_x - half_axis, center_y), (center_x + half_axis, center_y)]).buffer(height / 2, quad_segs=32)
+        half_axis = max(0.0, (height - width) / 2)
+        return LineString([(center_x, center_y - half_axis), (center_x, center_y + half_axis)]).buffer(width / 2, quad_segs=32)
+    raise ValueError(f"{element.id}: unsupported opening shape {element.shape!r}")
+
+
+def _mechanical_openings_overlap(first: Element, second: Element) -> bool:
+    """Return True only when two physical openings have a non-zero overlapping area."""
+
+    intersection = _mechanical_opening_geometry(first).intersection(_mechanical_opening_geometry(second))
+    return not intersection.is_empty and intersection.area > 1e-12
+
 def validate_panel(panel: Panel) -> None:
     """Validate Eurorack geometry, fonts, element semantics, links, and licensing metadata."""
 
     if panel.format != "eurorack-3u":
         raise ValueError("the current schema supports eurorack-3u only")
-    if panel.height_mm != MILLIMETER("128.5000"):
-        raise ValueError("eurorack-3u panel height must be 128.5000 mm")
+    if not MILLIMETER("128.0000") <= panel.height_mm <= MILLIMETER("128.5000"):
+        raise ValueError("eurorack-3u panel height must be between 128.0000 and 128.5000 mm")
     if not 1 <= panel.hp <= 84:
         raise ValueError("hp out of supported range")
     if panel.width_mm <= 0 or panel.thickness_mm <= 0:
@@ -236,14 +303,15 @@ def validate_panel(panel: Panel) -> None:
     for element in panel.elements:
         if element.type not in SUPPORTED_ELEMENT_TYPES:
             raise ValueError(f"{element.id}: unsupported element type {element.type!r}")
-        if element.diameter_mm <= 0:
-            raise ValueError(f"{element.id}: diameter must be positive")
-        radius = element.diameter_mm / 2
+        if element.opening_width_mm <= 0 or element.opening_height_mm <= 0:
+            raise ValueError(f"{element.id}: opening dimensions must be positive")
+        half_width = element.opening_width_mm / 2
+        half_height = element.opening_height_mm / 2
         if (
-            element.x_mm - radius < 0
-            or element.x_mm + radius > panel.width_mm
-            or element.y_mm - radius < 0
-            or element.y_mm + radius > panel.height_mm
+            element.x_mm - half_width < 0
+            or element.x_mm + half_width > panel.width_mm
+            or element.y_mm - half_height < 0
+            or element.y_mm + half_height > panel.height_mm
         ):
             raise ValueError(f"{element.id}: opening exceeds panel boundary")
 
@@ -313,6 +381,31 @@ def validate_panel(panel: Panel) -> None:
             if str(artwork.get("style", "solid")) not in CONNECTION_LINE_STYLES:
                 raise ValueError(f"{artwork_id}: invalid line style")
 
+        elif artwork_type in {"line", "arrow"}:
+            for key in ("start", "end"):
+                point = artwork.get(key)
+                if not isinstance(point, list) or len(point) != 2:
+                    raise ValueError(f"{artwork_id}: {key} must contain exactly two coordinates")
+            if to_decimal(artwork.get("width_mm", "0.4000")) <= 0:
+                raise ValueError(f"{artwork_id}: width_mm must be positive")
+            if str(artwork.get("style", "solid")) not in CONNECTION_LINE_STYLES:
+                raise ValueError(f"{artwork_id}: invalid line style")
+            if artwork_type == "arrow":
+                if str(artwork.get("head", "end")) not in {"start", "end", "both"}:
+                    raise ValueError(f"{artwork_id}: arrow head must be start, end, or both")
+                if to_decimal(artwork.get("head_length_mm", "2.0000")) <= 0:
+                    raise ValueError(f"{artwork_id}: head_length_mm must be positive")
+                if to_decimal(artwork.get("head_width_mm", "1.6000")) <= 0:
+                    raise ValueError(f"{artwork_id}: head_width_mm must be positive")
+
+        elif artwork_type == "rectangle":
+            if to_decimal(artwork["width_mm"]) <= 0 or to_decimal(artwork["height_mm"]) <= 0:
+                raise ValueError(f"{artwork_id}: width_mm and height_mm must be positive")
+            if not bool(artwork.get("fill", False)) and not bool(artwork.get("stroke", True)):
+                raise ValueError(f"{artwork_id}: rectangle must enable fill and/or stroke")
+            if bool(artwork.get("stroke", True)) and to_decimal(artwork.get("stroke_width_mm", "0.3000")) <= 0:
+                raise ValueError(f"{artwork_id}: stroke_width_mm must be positive")
+
         elif artwork_type == "circle":
             diameter = to_decimal(artwork["diameter_mm"])
             x_position = to_decimal(artwork["x_mm"])
@@ -363,10 +456,7 @@ def validate_panel(panel: Panel) -> None:
 
     for index, first_element in enumerate(panel.elements):
         for second_element in panel.elements[index + 1 :]:
-            delta_x = first_element.x_mm - second_element.x_mm
-            delta_y = first_element.y_mm - second_element.y_mm
-            minimum_distance = (first_element.diameter_mm + second_element.diameter_mm) / 2
-            if delta_x * delta_x + delta_y * delta_y < minimum_distance**2:
+            if _mechanical_openings_overlap(first_element, second_element):
                 raise ValueError(
                     f"mechanical openings overlap: {first_element.id}, {second_element.id}"
                 )

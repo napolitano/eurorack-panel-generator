@@ -8,7 +8,7 @@ This is the recommended layout when `eurorack-panel-generator` is consumed as a 
 my-eurorack-module/
 ├── frontpanel/
 │   ├── panel.yaml
-│   ├── algorithms.yaml              # optional
+│   ├── alternatives.yaml              # optional
 │   └── variants/                    # optional
 │       ├── pcb-standard.yaml
 │       ├── pcb-enig.yaml
@@ -68,12 +68,12 @@ panelgen build \
   --output-dir ./build/frontpanels
 ```
 
-It uses the built-in KiCad Standard PCB variant. Add `--algorithms` only when the panel has matrix-driven identity labels, and add `--variants` only when the project needs explicit alternate output policies:
+It uses the built-in KiCad Standard PCB variant. Add `--alternatives` only when the panel has alternative-derived identity labels, and add `--variants` only when the project needs explicit alternate output policies:
 
 ```bash
 panelgen build \
   --panel ./frontpanel/panel.yaml \
-  --algorithms ./frontpanel/algorithms.yaml \
+  --alternatives ./frontpanel/alternatives.yaml \
   --variants ./frontpanel/variants \
   --output-dir ./build/frontpanels
 ```
@@ -145,7 +145,7 @@ jobs:
             --panel frontpanel/panel.yaml \
             --output-dir build/frontpanels
 
-          # Add --algorithms and/or --variants only if this module uses them.
+          # Add --alternatives and/or --variants only if this module uses them.
 
       - uses: actions/upload-artifact@v7
         with:
@@ -176,7 +176,7 @@ For a module release, pin every input actually used:
 1. the host repository commit,
 2. the submodule commit,
 3. `panel.yaml`,
-4. `algorithms.yaml` when present,
+4. `alternatives.yaml` when present,
 5. explicit variant YAML files when present.
 
 Store checksums of the final timestamped Gerber ZIPs with the release artifacts. This makes the manufactured panel traceable back to reviewed source and generator code.

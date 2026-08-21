@@ -6,6 +6,7 @@ The project is **unreleased**. There are no stable releases or compatibility gua
 first public release is currently targeted at `0.1.0`.
 
 ## [Unreleased]
+- Refine the FreeModular Quantizer example typography: 2.00 mm menu-button labels and 2.75 mm channel headings; document per-label sizing and NPTH hole representation.
 
 - Added reusable `circle`, `text`, and external `svg` artwork primitives to `eurorack-panel/v1`.
 - Added a static Quantizer example with extracted SVG pictograms, ring fills/outlines, compact jack labels, and reusable asset references.

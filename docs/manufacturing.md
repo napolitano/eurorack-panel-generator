@@ -4,6 +4,15 @@ Eurorack Panel Generator separates source generation from PCB manufacturing expo
 panel; panelgen creates complete KiCad projects; KiCad itself performs DRC and writes Gerber/Excellon
 manufacturing data.
 
+
+## Mechanical holes in generated KiCad projects
+
+Circular holes and slots are emitted as KiCad `NPTH, Mechanical` pads. KiCad pads belong to footprints,
+so Panelgen wraps each opening in a `board_only` footprint with no reference designator. Seeing both an
+NPTH pad and a footprint in the PCB Editor selection popup is therefore expected: they are the pad and its
+required container, not two separate holes. The pad size equals the drill size, so no copper annulus is
+created. Rectangular and other routed cutouts remain closed `Edge.Cuts` geometry.
+
 ## Generated KiCad project
 
 Each PCB target produces matching files with the same basename. The basename is compact for static panels and expands only when optional matrix/variant identities require it:

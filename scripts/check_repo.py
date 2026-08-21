@@ -55,17 +55,18 @@ def validate_yaml_against_schema(yaml_path: Path, schema_path: Path) -> None:
 
 
 def check_yaml_examples() -> None:
-    """Validate representative static and matrix YAML fixtures against their schemas."""
+    """Validate representative static, alternative, and manufacturing YAML fixtures."""
 
     panel_schema = ROOT / "schema/eurorack-panel-v1.schema.json"
-    validate_yaml_against_schema(ROOT / "examples/quantizer/panel.yaml", panel_schema)
-    validate_yaml_against_schema(ROOT / "examples/drift/panel.yaml", panel_schema)
+    validate_yaml_against_schema(ROOT / "examples/FreeModular/Quantizer/panel.yaml", panel_schema)
+    validate_yaml_against_schema(ROOT / "examples/FreeModular/Drift/panel.yaml", panel_schema)
+    validate_yaml_against_schema(ROOT / "examples/Westlicht/Performer/panel.yaml", panel_schema)
     validate_yaml_against_schema(
-        ROOT / "examples/drift/algorithms.yaml",
-        ROOT / "schema/eurorack-panel-algorithms-v1.schema.json",
+        ROOT / "examples/FreeModular/Drift/alternatives.yaml",
+        ROOT / "schema/eurorack-panel-alternatives-v1.schema.json",
     )
     variant_schema = ROOT / "schema/eurorack-panel-variant-v1.schema.json"
-    for variant_path in sorted((ROOT / "examples/drift/variants").glob("*.yaml")):
+    for variant_path in sorted((ROOT / "examples/FreeModular/Drift/variants").glob("*.yaml")):
         validate_yaml_against_schema(variant_path, variant_schema)
 
 
@@ -83,7 +84,8 @@ def documentation_files() -> list[Path]:
         ROOT / "integration/README.md",
     ]
     files.extend(sorted(DOCS.rglob("*.md")))
-    return files
+    files.extend(sorted(ROOT.glob("examples/**/README.md")))
+    return list(dict.fromkeys(files))
 
 
 def check_documentation_footers() -> None:
@@ -131,7 +133,7 @@ def check_required_repository_files() -> None:
         "Doxyfile",
         "integration/README.md",
         "schema/eurorack-panel-v1.schema.json",
-        "schema/eurorack-panel-algorithms-v1.schema.json",
+        "schema/eurorack-panel-alternatives-v1.schema.json",
         "schema/eurorack-panel-variant-v1.schema.json",
         "scripts/check_source_docs.py",
         "scripts/postprocess_doxygen.py",

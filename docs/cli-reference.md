@@ -38,7 +38,7 @@ panelgen build \
 | Option | Required | Meaning |
 | --- | --- | --- |
 | `--panel PATH` | yes | Panel YAML definition. |
-| `--algorithms PATH` | no | Optional `eurorack-panel-algorithms/v1` bank/identity matrix. Omit it for a static panel. |
+| `--alternatives PATH` | no | Optional `eurorack-panel-alternatives/v1` derived-panel override file. Omit it to build the base panel directly. |
 | `--variants DIR` | no | Optional directory whose direct `*.yaml` children define variants. Omit it to use the built-in **KiCad Standard** PCB variant. |
 | `--output-dir DIR` | yes | Caller-selected output root. |
 | `--out DIR` | yes | Alias for `--output-dir`. |
@@ -48,12 +48,12 @@ panelgen build \
 
 Panelgen supports four combinations without dummy YAML files:
 
-| Algorithms | Variants | Result |
+| Alternatives | Variants | Result |
 | --- | --- | --- |
 | omitted | omitted | One static panel using built-in KiCad Standard. |
-| supplied | omitted | Every algorithm using built-in KiCad Standard. |
+| supplied | omitted | Every resolved panel alternative using built-in KiCad Standard. |
 | omitted | supplied | One static panel rendered through every supplied variant. |
-| supplied | supplied | Full algorithm × variant matrix. |
+| supplied | supplied | Every resolved panel alternative rendered through every supplied manufacturing/output variant. |
 
 The built-in KiCad Standard variant is equivalent to:
 
@@ -135,8 +135,8 @@ exit status as a failed build.
 Static panel — the normal minimum:
 
 ```bash
-python panelgen.py validate --panel examples/quantizer/panel.yaml
-python panelgen.py build --panel examples/quantizer/panel.yaml --output-dir build/quantizer
+python panelgen.py validate --panel examples/FreeModular/Quantizer/panel.yaml
+python panelgen.py build --panel examples/FreeModular/Quantizer/panel.yaml --output-dir build/quantizer
 python panelgen.py export-gerbers --root build/quantizer
 ```
 
@@ -149,29 +149,29 @@ python panelgen.py build \
   --output-dir build/frontpanels
 ```
 
-Optional matrix + explicit variants:
+Optional panel alternatives + explicit variants:
 
 ```bash
 python panelgen.py build \
-  --panel examples/drift/panel.yaml \
-  --algorithms examples/drift/algorithms.yaml \
-  --variants examples/drift/variants \
+  --panel examples/FreeModular/Drift/panel.yaml \
+  --alternatives examples/FreeModular/Drift/alternatives.yaml \
+  --variants examples/FreeModular/Drift/variants \
   --output-dir build/matrix-example
 ```
 
-The last form demonstrates optional expansion features; it is not required for ordinary panels.
+The last form demonstrates derived panel alternatives. Alternatives may change labels, mechanics, elements, artwork, metadata, or other patchable panel sections; they are not limited to identity text.
 
 ## Windows PowerShell
 
 ```powershell
-python .\panelgen.py validate --panel .\examples\quantizer\panel.yaml
-python .\panelgen.py build --panel .\examples\quantizer\panel.yaml --output-dir .\build\quantizer
+python .\panelgen.py validate --panel .\examples\FreeModular\Quantizer\panel.yaml
+python .\panelgen.py build --panel .\examples\FreeModular\Quantizer\panel.yaml --output-dir .\build\quantizer
 
 # Optional matrix example:
 python .\panelgen.py build `
-  --panel .\examples\drift\panel.yaml `
-  --algorithms .\examples\drift\algorithms.yaml `
-  --variants .\examples\drift\variants `
+  --panel .\examples\FreeModular\Drift\panel.yaml `
+  --alternatives .\examples\FreeModular\Drift\alternatives.yaml `
+  --variants .\examples\FreeModular\Drift\variants `
   --output-dir .\build\matrix-example
 ```
 

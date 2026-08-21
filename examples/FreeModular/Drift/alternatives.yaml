@@ -1,0 +1,198 @@
+schema: eurorack-panel-alternatives/v1
+alternatives:
+- id: classic-perlin
+  name: Perlin
+  output_dir: classic/perlin
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: classic'
+- id: classic-brownian
+  name: Brownian
+  output_dir: classic/brownian
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: classic'
+- id: classic-bezier
+  name: Bezier
+  output_dir: classic/bezier
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: classic'
+- id: classic-lfo
+  name: LFO
+  output_dir: classic/lfo
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: classic'
+- id: organic-fractal
+  name: Fractal
+  output_dir: organic/fractal
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: organic'
+- id: organic-vector
+  name: Vector
+  output_dir: organic/vector
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: organic'
+- id: organic-rain
+  name: Rain
+  output_dir: organic/rain
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: organic'
+- id: organic-attractor
+  name: Attractor
+  output_dir: organic/attractor
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: organic'
+- id: generative-turing
+  name: Turing
+  output_dir: generative/turing
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: generative'
+- id: generative-markov
+  name: Markov
+  output_dir: generative/markov
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: generative'
+- id: generative-motif
+  name: Motif
+  output_dir: generative/motif
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: generative'
+- id: generative-urn
+  name: Urn
+  output_dir: generative/urn
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: generative'
+- id: ambient-current
+  name: Current
+  output_dir: ambient/current
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: ambient'
+- id: ambient-anchor
+  name: Anchor
+  output_dir: ambient/anchor
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: ambient'
+- id: ambient-breath
+  name: Breath
+  output_dir: ambient/breath
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: ambient'
+- id: ambient-fog
+  name: Fog
+  output_dir: ambient/fog
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: ambient'
+- id: electronica-pump
+  name: Pump
+  output_dir: electronica/pump
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: electronica'
+- id: electronica-acid
+  name: Acid
+  output_dir: electronica/acid
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: electronica'
+- id: electronica-shuffle
+  name: Shuffle
+  output_dir: electronica/shuffle
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: electronica'
+- id: electronica-polymeter
+  name: Polymeter
+  output_dir: electronica/polymeter
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: electronica'
+- id: percussion-euclid
+  name: Euclid
+  output_dir: percussion/euclid
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: percussion'
+- id: percussion-repeat
+  name: Repeat
+  output_dir: percussion/repeat
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: percussion'
+- id: percussion-probability
+  name: Probability
+  output_dir: percussion/probability
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: percussion'
+- id: percussion-humanize
+  name: Humanize
+  output_dir: percussion/humanize
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: percussion'
+- id: dubstep-wobble
+  name: Wobble
+  output_dir: dubstep/wobble
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: dubstep'
+- id: dubstep-growl
+  name: Growl
+  output_dir: dubstep/growl
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: dubstep'
+- id: dubstep-chop
+  name: Chop
+  output_dir: dubstep/chop
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: dubstep'
+- id: dubstep-build
+  name: Build
+  output_dir: dubstep/build
+  overrides:
+    metadata:
+      comments:
+      - 'Bank: dubstep'

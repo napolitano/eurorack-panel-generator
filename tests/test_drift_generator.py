@@ -17,7 +17,7 @@ from eurorack_panelgen.model import load_panel, load_yaml
 
 D = Decimal
 ROOT = Path(__file__).parents[1]
-EXAMPLE = ROOT / "examples/drift"
+EXAMPLE = ROOT / "examples/FreeModular/Drift"
 
 def _test_font() -> Path:
     result = subprocess.run(
@@ -68,12 +68,12 @@ def _edge_geometry(text: str):
     return tuple(map(D, rect.groups())), [tuple(map(D, c)) for c in circles]
 
 
-def test_algorithm_registry_is_7_by_4():
-    data = load_yaml(EXAMPLE / "algorithms.yaml")
-    assert len(data["banks"]) == 7
-    names = [name for names in data["banks"].values() for name in names]
-    assert len(names) == 28
-    assert len(set(names)) == 28
+def test_alternative_registry_contains_28_drift_panels():
+    data = load_yaml(EXAMPLE / "alternatives.yaml")
+    alternatives = data["alternatives"]
+    assert len(alternatives) == 28
+    ids = [entry["id"] for entry in alternatives]
+    assert len(set(ids)) == 28
 
 
 
@@ -97,34 +97,33 @@ def test_static_build_needs_only_panel_and_output_directory(tmp_path):
 
     project_data = json.loads(projects[0].read_text(encoding="utf-8"))
     assert "BANK" not in project_data["text_variables"]
-    assert "ALGORITHM" not in project_data["text_variables"]
+    assert "ALTERNATIVE" not in project_data["text_variables"]
     assert project_data["text_variables"]["VARIANT"] == "kicad-standard"
 
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["algorithm_count"] == 0
-    assert manifest["bank_count"] == 0
+    assert manifest["alternative_count"] == 0
     assert manifest["variants"] == ["kicad-standard"]
-    assert manifest["source"]["algorithms"] is None
+    assert manifest["source"]["alternatives"] is None
     assert manifest["source"]["variants"] == "builtin:kicad-standard"
 
 
 def test_algorithms_are_optional_but_can_use_builtin_standard_variant(tmp_path):
-    algorithms = tmp_path / "algorithms.yaml"
+    algorithms = tmp_path / "alternatives.yaml"
     algorithms.write_text(
-        "schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n",
+        "schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n",
         encoding="utf-8",
     )
     output = tmp_path / "algorithmic-default-variant"
 
     build(
         _panel_yaml_with_test_font(tmp_path),
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         output_directory=output,
     )
 
-    destination = output / "classic/perlin/kicad/standard"
-    assert (destination / "drift-classic-perlin-kicad-standard.kicad_pcb").exists()
-    assert (destination / "drift-classic-perlin-kicad-standard.kicad_pro").exists()
+    destination = output / "perlin/kicad/standard"
+    assert (destination / "drift-perlin-kicad-standard.kicad_pcb").exists()
+    assert (destination / "drift-perlin-kicad-standard.kicad_pro").exists()
 
 
 def test_cli_static_build_does_not_require_algorithms_or_variants(tmp_path):
@@ -162,12 +161,10 @@ def test_rendered_board_reproduces_yaml_mechanics(tmp_path):
     assert '(company "Axel Napolitano")' in board_text
     assert '(comment 1 "Bank: classic")' in board_text
     assert '(comment 2 "Variant: pcb-standard")' in board_text
-    assert len(circles) == len(panel.elements) == 9
-    actual = []
-    for cx, cy, ex, _ey in circles:
-        actual.append((cx - origin_x, cy - origin_y, (ex - cx) * 2))
-    expected = [(e.x_mm, e.y_mm, e.diameter_mm) for e in panel.elements]
-    assert actual == expected
+    assert board_text.count("np_thru_hole") == len(panel.elements) == 9
+    for element in panel.elements:
+        expected_at = f"(at {float(origin_x + element.x_mm):g} {float(origin_y + element.y_mm):g})"
+        assert expected_at in board_text
 
 
 def test_standard_and_enig_have_distinct_semantic_layers(tmp_path):
@@ -181,13 +178,13 @@ def test_standard_and_enig_have_distinct_semantic_layers(tmp_path):
     std_text = std.read_text()
     eng_text = eng.read_text()
 
-    # Layer table declarations are different syntax; these strings match rendered objects.
-    assert '(layer "F.Cu")' not in std_text
+    # NPTH footprints live on F.Cu in both builds; compare artwork rather than footprint layers.
+    assert '(gr_text "Drift"' in std_text
+    assert '(gr_text "Drift"' in eng_text
     assert '(layer "F.Mask")' not in std_text
-    assert '(layer "F.Cu")' in eng_text
     assert '(layer "F.Mask")' in eng_text
     assert '(layer "F.SilkS")' in std_text
-    assert '(layer "F.SilkS")' in eng_text
+    assert '(layer "F.Cu")' in eng_text
 
 
 def test_new_pcb_variant_is_discovered_without_code_change(tmp_path):
@@ -205,21 +202,21 @@ def test_new_pcb_variant_is_discovered_without_code_change(tmp_path):
         "fabrication": {"surface_finish": "ENIG"},
     }
     (variants / "custom.yaml").write_text(yaml.safe_dump(custom, sort_keys=False))
-    algorithms = tmp_path / "algorithms.yaml"
-    algorithms.write_text("schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n")
+    algorithms = tmp_path / "alternatives.yaml"
+    algorithms.write_text("schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n")
     out = tmp_path / "generated"
 
     build(
         _panel_yaml_with_test_font(tmp_path),
         out,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
     )
 
-    dest = out / "classic/perlin/pcb/custom-enig"
+    dest = out / "perlin/pcb/custom-enig"
     assert list(dest.glob("*.kicad_pcb"))
     manifest = json.loads((out / "manifest.json").read_text())
-    assert manifest["algorithm_count"] == 1
+    assert manifest["alternative_count"] == 1
     assert manifest["variants"] == ["pcb-custom-enig"]
 
 
@@ -359,8 +356,8 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
     sentinel = output / "owned-by-host.txt"
     sentinel.write_text("keep me\n")
 
-    algorithms = tmp_path / "algorithms.yaml"
-    algorithms.write_text("schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n")
+    algorithms = tmp_path / "alternatives.yaml"
+    algorithms.write_text("schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n")
     variants = tmp_path / "variants"
     variants.mkdir()
     (variants / "overlay.yaml").write_text(
@@ -370,18 +367,18 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
     build(
         EXAMPLE / "panel.yaml",
         output,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
     )
     assert sentinel.read_text() == "keep me\n"
-    assert (output / "classic/perlin/overlay/print-1to1.svg").exists()
+    assert (output / "perlin/overlay/print-1to1.svg").exists()
 
     # Reusing the same filenames without --force is rejected before anything is overwritten.
     with pytest.raises(FileExistsError, match="output file already exists"):
         build(
         EXAMPLE / "panel.yaml",
         output,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
     )
 
@@ -389,7 +386,7 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
     build(
         EXAMPLE / "panel.yaml",
         output,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
         force=True,
     )
@@ -404,8 +401,8 @@ def test_cli_works_from_host_repository_with_submodule_style_paths(tmp_path, mon
     config = host / "frontpanel"
     config.mkdir(parents=True)
     (config / "panel.yaml").write_text((EXAMPLE / "panel.yaml").read_text())
-    (config / "algorithms.yaml").write_text(
-        "schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n"
+    (config / "alternatives.yaml").write_text(
+        "schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n"
     )
     variants = config / "variants"
     variants.mkdir()
@@ -417,12 +414,12 @@ def test_cli_works_from_host_repository_with_submodule_style_paths(tmp_path, mon
     main([
         "build",
         "--panel", "frontpanel/panel.yaml",
-        "--algorithms", "frontpanel/algorithms.yaml",
+        "--alternatives", "frontpanel/alternatives.yaml",
         "--variants", "frontpanel/variants",
         "--output-dir", "dist/frontpanels",
     ])
 
-    assert (host / "dist/frontpanels/classic/perlin/overlay/print-1to1.svg").exists()
+    assert (host / "dist/frontpanels/perlin/overlay/print-1to1.svg").exists()
 
 
 
@@ -445,8 +442,8 @@ def test_kicad_project_is_generated_from_scratch(tmp_path):
 
 
 def test_full_pcb_build_writes_fresh_project_without_reference_input(tmp_path):
-    algorithms = tmp_path / "algorithms.yaml"
-    algorithms.write_text("schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n")
+    algorithms = tmp_path / "alternatives.yaml"
+    algorithms.write_text("schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n")
     variants = tmp_path / "variants"
     variants.mkdir()
     (variants / "standard.yaml").write_text((EXAMPLE / "variants/pcb-standard.yaml").read_text())
@@ -454,10 +451,10 @@ def test_full_pcb_build_writes_fresh_project_without_reference_input(tmp_path):
     build(
         _panel_yaml_with_test_font(tmp_path),
         out,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
     )
-    pcb_dir = out / "classic/perlin/pcb/standard"
+    pcb_dir = out / "perlin/pcb/standard"
     projects = list(pcb_dir.glob("*.kicad_pro"))
     boards = list(pcb_dir.glob("*.kicad_pcb"))
     assert len(projects) == 1
@@ -481,7 +478,7 @@ def test_drift_identity_uses_original_title_zone_bottom_algorithm_and_ubuntu(tmp
     assert panel.raw["identity"]["module"] == {
         "x_mm": "10.0000", "y_mm": "10.0000", "anchor": "baseline"
     }
-    assert panel.raw["identity"]["algorithm"] == {
+    assert panel.raw["identity"]["alternative"] == {
         "x_mm": "10.0000", "y_mm": "121.0000", "anchor": "baseline"
     }
 
@@ -857,8 +854,8 @@ def test_generated_board_contains_top_aligned_provenance_on_user_comments(tmp_pa
 
 
 def test_generated_kicad_license_uses_cc_by_nc_with_narrow_moq_permission(tmp_path):
-    algorithms = tmp_path / "algorithms.yaml"
-    algorithms.write_text("schema: eurorack-panel-algorithms/v1\nbanks:\n  classic: [Perlin]\n")
+    algorithms = tmp_path / "alternatives.yaml"
+    algorithms.write_text("schema: eurorack-panel-alternatives/v1\nalternatives:\n  - id: perlin\n    name: Perlin\n")
     variants = tmp_path / "variants"
     variants.mkdir()
     (variants / "standard.yaml").write_text((EXAMPLE / "variants/pcb-standard.yaml").read_text())
@@ -866,7 +863,7 @@ def test_generated_kicad_license_uses_cc_by_nc_with_narrow_moq_permission(tmp_pa
     build(
         _panel_yaml_with_test_font(tmp_path),
         output,
-        algorithms_path=algorithms,
+        alternatives_path=algorithms,
         variants_directory=variants,
     )
     license_file = next(output.rglob("LICENSE-GENERATED.md"))

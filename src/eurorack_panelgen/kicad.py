@@ -15,6 +15,7 @@ from .connections import iter_segments, resolve_connections
 from .fonts import font_spec
 from .generation import GenerationMetadata, kicad_comment_lines, make_generation_metadata
 from .model import Panel, label_position, label_text_size, to_decimal
+from .primitives import arrow_head, point
 from .negative import output_background_geometry, simple_polygons
 from .svg_assets import svg_asset_geometry
 
@@ -222,6 +223,47 @@ def _stroke(width_mm: object, line_style: str = "solid") -> str:
         f"\t\t\t(width {format_mm(width_mm)})\n"
         f"\t\t\t(type {style_token})\n"
         "\t\t)"
+    )
+
+
+def _npth_opening(name: str, element: Element, layout: KiCadLayout) -> str:
+    """Render a circular or slotted non-plated mechanical opening as a board-only footprint."""
+
+    x_mm, y_mm = layout.point(element.x_mm, element.y_mm)
+    width_mm = element.opening_width_mm
+    height_mm = element.opening_height_mm
+    pad_shape = "circle" if element.shape == "circle" else "oval"
+    drill = format_mm(width_mm) if pad_shape == "circle" else f"oval {format_mm(width_mm)} {format_mm(height_mm)}"
+    return (
+        f'\t(footprint "PanelGen:{escape_kicad_text(name)}"\n'
+        f'\t\t(layer "F.Cu")\n'
+        f'\t\t(uuid "{deterministic_uuid(name)}")\n'
+        f'\t\t(at {format_mm(x_mm)} {format_mm(y_mm)})\n'
+        '\t\t(attr board_only exclude_from_pos_files exclude_from_bom)\n'
+        f'\t\t(pad "" np_thru_hole {pad_shape}\n'
+        '\t\t\t(at 0 0)\n'
+        f'\t\t\t(size {format_mm(width_mm)} {format_mm(height_mm)})\n'
+        f'\t\t\t(drill {drill})\n'
+        '\t\t\t(layers "*.Cu" "*.Mask")\n'
+        '\t\t)\n'
+        '\t)'
+    )
+
+
+def _rectangular_cutout(name: str, element: Element, layout: KiCadLayout) -> str:
+    """Render a rectangular panel cutout on Edge.Cuts from its center and dimensions."""
+
+    half_width = element.opening_width_mm / 2
+    half_height = element.opening_height_mm / 2
+    return _graphic_rectangle(
+        name,
+        element.x_mm - half_width,
+        element.y_mm - half_height,
+        element.x_mm + half_width,
+        element.y_mm + half_height,
+        "Edge.Cuts",
+        "0.0500",
+        layout=layout,
     )
 
 
@@ -471,19 +513,19 @@ def _copper_keepouts(panel: Panel, artwork_width_mm: Decimal) -> tuple[tuple[flo
 
 
 def _identity_objects(panel: Panel, algorithm: str, variant: dict, layout: KiCadLayout) -> list[str]:
-    """Render module and algorithm identity typography for one PCB variant."""
+    """Render module and optional alternative identity typography for one PCB variant."""
 
     style = panel.style
     silk_thickness = to_decimal(style["silk_thickness_mm"])
     title_size = to_decimal(style["title_size_mm"])
-    algorithm_size = to_decimal(style["algorithm_size_mm"])
+    algorithm_size = to_decimal(style.get("alternative_size_mm", style.get("algorithm_size_mm", "3.0000")))
     face = font_spec(panel).kicad_face
     accent_layer = variant["artwork"]["accent"]
     mask_layer = variant["artwork"].get("accent_mask_opening")
     mask_expansion = to_decimal(style["enig_mask_expansion_mm"])
     identity = panel.raw.get("identity", {})
     module_position = identity.get("module", {})
-    algorithm_position = identity.get("algorithm", {})
+    algorithm_position = identity.get("alternative", identity.get("algorithm", {}))
     title_x = to_decimal(module_position.get("x_mm", panel.width_mm / 2))
     title_y = to_decimal(module_position.get("y_mm", "10.0000"))
     algorithm_x = to_decimal(algorithm_position.get("x_mm", panel.width_mm / 2))
@@ -713,6 +755,40 @@ def _manual_artwork_objects(panel: Panel, variant: dict, layout: KiCadLayout) ->
                 )
             continue
 
+        if artwork_type in {"line", "arrow"}:
+            start = point(artwork["start"])
+            end = point(artwork["end"])
+            width = to_decimal(artwork.get("width_mm", "0.4000"))
+            line_style = str(artwork.get("style", "solid"))
+            objects.append(_graphic_line(str(artwork["id"]), start[0], start[1], end[0], end[1], layer, width, line_style, layout))
+            if artwork_type == "arrow":
+                head_mode = str(artwork.get("head", "end"))
+                head_length = float(to_decimal(artwork.get("head_length_mm", "2.0000")))
+                head_width = float(to_decimal(artwork.get("head_width_mm", "1.6000")))
+                if head_mode in {"end", "both"}:
+                    objects.append(_graphic_polygon(f"{artwork['id']}-head-end", arrow_head(end, start, head_length, head_width), layer, layout))
+                if head_mode in {"start", "both"}:
+                    objects.append(_graphic_polygon(f"{artwork['id']}-head-start", arrow_head(start, end, head_length, head_width), layer, layout))
+            continue
+
+        if artwork_type == "rectangle":
+            width = to_decimal(artwork["width_mm"])
+            height = to_decimal(artwork["height_mm"])
+            x_mm = to_decimal(artwork["x_mm"])
+            y_mm = to_decimal(artwork["y_mm"])
+            if str(artwork.get("anchor", "center")) == "center":
+                x1, y1 = x_mm - width / 2, y_mm - height / 2
+            else:
+                x1, y1 = x_mm, y_mm
+            x2, y2 = x1 + width, y1 + height
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            if fill_enabled:
+                objects.append(_graphic_rectangle(str(artwork["id"]), x1, y1, x2, y2, layer, 0, fill="solid", layout=layout))
+            if stroke_enabled:
+                objects.append(_graphic_rectangle(f"{artwork['id']}-outline", x1, y1, x2, y2, layer, artwork.get("stroke_width_mm", "0.3000"), layout=layout))
+            continue
+
         if artwork_type == "circle":
             fill_enabled = bool(artwork.get("fill", False))
             stroke_enabled = bool(artwork.get("stroke", True))
@@ -915,18 +991,13 @@ def render_board(
             layout=layout,
         )
     ]
-    board_objects.extend(
-        _graphic_circle(
-            f"opening-{element.id}",
-            element.x_mm,
-            element.y_mm,
-            element.diameter_mm,
-            "Edge.Cuts",
-            "0.0500",
-            layout=layout,
-        )
-        for element in panel.elements
-    )
+    for element in panel.elements:
+        if element.shape in {"circle", "slot"}:
+            board_objects.append(_npth_opening(f"opening-{element.id}", element, layout))
+        elif element.shape == "rectangle":
+            board_objects.append(_rectangular_cutout(f"opening-{element.id}", element, layout))
+        else:
+            raise ValueError(f"{element.id}: unsupported opening shape {element.shape!r}")
     board_objects.extend(_identity_objects(panel, algorithm, variant, layout))
     board_objects.extend(_functional_label_objects(panel, variant, layout))
     board_objects.extend(_connection_objects(panel, variant, layout))

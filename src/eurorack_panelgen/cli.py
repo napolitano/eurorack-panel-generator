@@ -10,6 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 
 from . import __version__
+from .alternatives import load_alternatives, resolve_alternative
 from .fonts import resolve_font_file
 from .generation import generated_license_document, make_generation_metadata
 from .kicad import render_board, render_project
@@ -125,33 +126,6 @@ def _load_variants(variants_directory: str | Path | None) -> list[dict]:
     return variants
 
 
-def _load_algorithms(algorithms_path: str | Path | None) -> dict | None:
-    """Load an optional bank/algorithm matrix and reject malformed definitions."""
-
-    if algorithms_path is None:
-        return None
-
-    algorithms = load_yaml(algorithms_path)
-    _reject_unknown_keys(algorithms, {"schema", "banks"}, str(algorithms_path))
-    if algorithms.get("schema") != "eurorack-panel-algorithms/v1":
-        raise ValueError(f"{algorithms_path}: unsupported algorithms schema")
-    banks = algorithms.get("banks")
-    if not isinstance(banks, dict) or not banks:
-        raise ValueError(f"{algorithms_path}: banks must be a non-empty mapping")
-    for bank_id, names in banks.items():
-        if not isinstance(bank_id, str) or not bank_id.strip():
-            raise ValueError(f"{algorithms_path}: bank identifiers must be non-empty strings")
-        if not isinstance(names, list) or not names:
-            raise ValueError(f"{algorithms_path}: bank {bank_id!r} must contain algorithms")
-        normalized_names = [str(name).strip() for name in names]
-        if any(not name for name in normalized_names):
-            raise ValueError(f"{algorithms_path}: algorithm names must not be empty")
-        if len(normalized_names) != len(set(normalized_names)):
-            raise ValueError(f"{algorithms_path}: duplicate algorithm in bank {bank_id!r}")
-        banks[bank_id] = normalized_names
-    return algorithms
-
-
 def _contained(root: Path, relative_path: str | Path) -> Path:
     """Resolve a relative managed output path and prevent traversal outside ``root``."""
 
@@ -166,7 +140,7 @@ def _contained(root: Path, relative_path: str | Path) -> Path:
 
 
 def _variant_output_dir(root: Path, variant: dict) -> Path:
-    """Resolve one variant's configured output directory below an algorithm root."""
+    """Resolve one variant's configured output directory below one generated target root."""
 
     relative = variant.get("output_dir", variant["id"])
     return _contained(root, relative)
@@ -215,42 +189,42 @@ def _write_managed_paths(output_root: Path, paths: Iterable[Path]) -> None:
     )
 
 
-def _build_targets(algorithms: dict | None, output_root: Path):
-    """Yield ``(bank, algorithm, root)`` tuples for static or algorithmic panels."""
+def _build_targets(base_panel, alternatives: list[dict], output_root: Path):
+    """Yield ``(alternative_id, display_name, panel, root)`` build targets."""
 
-    if algorithms is None:
-        yield "", "", output_root
+    if not alternatives:
+        yield "", "", base_panel, output_root
         return
 
-    for bank, algorithm_names in algorithms["banks"].items():
-        for algorithm_name in algorithm_names:
-            yield bank, algorithm_name, output_root / slug(bank) / slug(algorithm_name)
+    for alternative in alternatives:
+        alternative_id = str(alternative["id"])
+        display_name = str(alternative.get("name", alternative_id))
+        relative_root = str(alternative.get("output_dir", slug(alternative_id)))
+        yield alternative_id, display_name, resolve_alternative(base_panel, alternative), _contained(output_root, relative_root)
 
 
-def _target_base_name(panel, bank: str, algorithm_name: str, variant_id: str) -> str:
-    """Return a stable filename stem without synthetic bank/algorithm placeholders."""
+def _target_base_name(panel, alternative_id: str, variant_id: str) -> str:
+    """Return a stable filename stem without synthetic identity placeholders."""
 
     parts = [slug(panel.id)]
-    if bank:
-        parts.append(slug(bank))
-    if algorithm_name:
-        parts.append(slug(algorithm_name))
+    if alternative_id:
+        parts.append(slug(alternative_id))
     parts.append(slug(variant_id))
     return "-".join(parts)
 
 
 def _planned_files(
-    panel, algorithms: dict | None, variants: list[dict], output_root: Path
+    panel, alternatives: list[dict], variants: list[dict], output_root: Path
 ) -> set[Path]:
     """Calculate all deterministic build outputs before any file is written."""
 
     planned: set[Path] = {output_root / BUILD_MANIFEST_FILE, output_root / MANAGED_FILE}
-    for bank, algorithm_name, target_root in _build_targets(algorithms, output_root):
+    for alternative_id, alternative_name, target_panel, target_root in _build_targets(panel, alternatives, output_root):
         for variant in variants:
             destination = _variant_output_dir(target_root, variant)
             outputs = set(variant.get("outputs", []))
             if variant["kind"] == "pcb":
-                base_name = _target_base_name(panel, bank, algorithm_name, variant["id"])
+                base_name = _target_base_name(target_panel, alternative_id, variant["id"])
                 planned.update(
                     {
                         destination / f"{base_name}.kicad_pcb",
@@ -294,53 +268,53 @@ def build(
     panel_path: str | Path,
     output_directory: str | Path,
     *,
-    algorithms_path: str | Path | None = None,
+    alternatives_path: str | Path | None = None,
     variants_directory: str | Path | None = None,
     force: bool = False,
 ):
-    """Generate a static or algorithmic panel using explicit or built-in variants."""
+    """Generate a base panel or a set of declarative alternatives using output variants."""
 
     panel_source = Path(panel_path)
-    algorithms_source = Path(algorithms_path) if algorithms_path is not None else None
+    alternatives_source = Path(alternatives_path) if alternatives_path is not None else None
     variants_source = Path(variants_directory) if variants_directory is not None else None
     panel = load_panel(panel_source)
-    algorithms = _load_algorithms(algorithms_source)
+    alternatives = load_alternatives(alternatives_source)
     variants = _load_variants(variants_source)
     output_root = Path(output_directory).resolve()
     output_root.mkdir(parents=True, exist_ok=True)
 
-    planned_files = _planned_files(panel, algorithms, variants, output_root)
+    planned_files = _planned_files(panel, alternatives, variants, output_root)
     if force:
         _remove_managed_outputs(output_root)
     else:
         _fail_on_existing_outputs(planned_files)
 
     metadata = make_generation_metadata(panel_source)
-    algorithm_count = 0
+    alternative_count = 0
     generated_variant_ids: set[str] = set()
     managed_roots: set[Path] = set()
 
-    for bank, algorithm_name, target_root in _build_targets(algorithms, output_root):
-        if algorithm_name:
-            algorithm_count += 1
+    for alternative_id, alternative_name, target_panel, target_root in _build_targets(panel, alternatives, output_root):
+        if alternative_id:
+            alternative_count += 1
         for variant in variants:
             destination = _variant_output_dir(target_root, variant)
             managed_roots.add(destination)
             outputs = set(variant.get("outputs", []))
             if variant["kind"] == "pcb":
-                base_name = _target_base_name(panel, bank, algorithm_name, variant["id"])
+                base_name = _target_base_name(target_panel, alternative_id, variant["id"])
                 render_board(
-                    panel,
-                    bank,
-                    algorithm_name,
+                    target_panel,
+                    "",
+                    alternative_name,
                     variant,
                     destination / f"{base_name}.kicad_pcb",
                     metadata,
                 )
                 render_project(
-                    panel,
-                    bank,
-                    algorithm_name,
+                    target_panel,
+                    "",
+                    alternative_name,
                     variant,
                     destination / f"{base_name}.kicad_pro",
                     metadata,
@@ -350,25 +324,25 @@ def build(
                     encoding="utf-8",
                 )
                 (destination / GENERATED_LICENSE_FILE).write_text(
-                    generated_license_document(panel.raw, metadata), encoding="utf-8"
+                    generated_license_document(target_panel.raw, metadata), encoding="utf-8"
                 )
             elif variant["kind"] == "overlay":
                 if "print_svg" in outputs:
-                    draw_svg(panel, bank, algorithm_name, destination / "print-1to1.svg")
+                    draw_svg(target_panel, "", alternative_name, destination / "print-1to1.svg")
                 if "print_pdf" in outputs:
-                    draw_pdf(panel, bank, algorithm_name, destination / "print-1to1.pdf")
+                    draw_pdf(target_panel, "", alternative_name, destination / "print-1to1.pdf")
                 if "cut_svg" in outputs:
                     draw_svg(
-                        panel, bank, algorithm_name, destination / "cut.svg", cut_only=True
+                        target_panel, "", alternative_name, destination / "cut.svg", cut_only=True
                     )
             elif variant["kind"] == "metal":
                 if "machining_dxf" in outputs:
-                    draw_dxf(panel, destination / "machining.dxf")
+                    draw_dxf(target_panel, destination / "machining.dxf")
                 if "artwork_svg" in outputs:
                     draw_svg(
-                        panel,
-                        bank,
-                        algorithm_name,
+                        target_panel,
+                        "",
+                        alternative_name,
                         destination / "artwork.svg",
                         artwork_only=True,
                     )
@@ -380,12 +354,11 @@ def build(
         "generator_version": GENERATOR_VERSION,
         "generated_at": metadata.iso_timestamp,
         "panel": panel.id,
-        "algorithm_count": algorithm_count,
-        "bank_count": len(algorithms["banks"]) if algorithms is not None else 0,
+        "alternative_count": alternative_count,
         "variants": sorted(generated_variant_ids),
         "source": {
             "panel": str(panel_source),
-            "algorithms": str(algorithms_source) if algorithms_source is not None else None,
+            "alternatives": str(alternatives_source) if alternatives_source is not None else None,
             "variants": str(variants_source) if variants_source is not None else "builtin:kicad-standard",
         },
     }
@@ -406,7 +379,7 @@ def main(argv: list[str] | None = None) -> None:
     build_parser = subcommands.add_parser("build", help="generate all configured panel variants")
     build_parser.add_argument("--panel", required=True, help="panel YAML definition")
     build_parser.add_argument(
-        "--algorithms", help="optional algorithm/bank YAML definition"
+        "--alternatives", help="optional alternative-panel override YAML definition"
     )
     build_parser.add_argument(
         "--variants",
@@ -440,7 +413,7 @@ def main(argv: list[str] | None = None) -> None:
         build(
             arguments.panel,
             arguments.output_dir,
-            algorithms_path=arguments.algorithms,
+            alternatives_path=arguments.alternatives,
             variants_directory=arguments.variants,
             force=arguments.force,
         )

@@ -13,28 +13,29 @@ from .connections import reportlab_dash_pattern, resolve_connections, svg_dash_a
 from .fonts import font_spec, reportlab_font
 from .model import Panel, label_position, label_text_size, to_decimal
 from .negative import simple_polygons
+from .primitives import arrow_head, point
 from .svg_assets import svg_asset_geometry
 
 
-def _algorithm_font_size(algorithm: str, requested_size_mm: float = 3.0) -> float:
-    """Reduce long algorithm names so they remain inside narrow Drift-style panels."""
+def _alternative_font_size(alternative: str, requested_size_mm: float = 3.0) -> float:
+    """Reduce long alternative names so they remain inside narrow panels."""
 
-    return min(requested_size_mm, max(1.65, 15.5 / (max(1, len(algorithm)) * 0.62)))
+    return min(requested_size_mm, max(1.65, 15.5 / (max(1, len(alternative)) * 0.62)))
 
 
 def _identity_positions(panel: Panel) -> tuple[float, float, str, float, float, str]:
-    """Return module/algorithm identity positions and anchor modes."""
+    """Return module/alternative identity positions and anchor modes."""
 
     identity = panel.raw.get("identity", {})
     module_position = identity.get("module", {})
-    algorithm_position = identity.get("algorithm", {})
+    alternative_position = identity.get("alternative", identity.get("algorithm", {}))
     return (
         float(to_decimal(module_position.get("x_mm", panel.width_mm / 2))),
         float(to_decimal(module_position.get("y_mm", "10.0000"))),
         str(module_position.get("anchor", "center")),
-        float(to_decimal(algorithm_position.get("x_mm", panel.width_mm / 2))),
-        float(to_decimal(algorithm_position.get("y_mm", "121.0000"))),
-        str(algorithm_position.get("anchor", "center")),
+        float(to_decimal(alternative_position.get("x_mm", panel.width_mm / 2))),
+        float(to_decimal(alternative_position.get("y_mm", "121.0000"))),
+        str(alternative_position.get("anchor", "center")),
     )
 
 
@@ -82,6 +83,41 @@ def _draw_svg_manual_artwork(drawing: svgwrite.Drawing, panel: Panel) -> None:
             if dash_array:
                 attributes["stroke_dasharray"] = dash_array
             drawing.add(drawing.path(path_data, **attributes))
+            continue
+
+        if artwork_type in {"line", "arrow"}:
+            start = point(artwork["start"])
+            end = point(artwork["end"])
+            width_mm = float(to_decimal(artwork.get("width_mm", "0.4000")))
+            attributes = {
+                "stroke": "black",
+                "stroke_width": width_mm,
+                "stroke_linecap": "round",
+            }
+            dash_array = svg_dash_array(str(artwork.get("style", "solid")), width_mm)
+            if dash_array:
+                attributes["stroke_dasharray"] = dash_array
+            drawing.add(drawing.line(start, end, **attributes))
+            if artwork_type == "arrow":
+                head_mode = str(artwork.get("head", "end"))
+                head_length = float(to_decimal(artwork.get("head_length_mm", "2.0000")))
+                head_width = float(to_decimal(artwork.get("head_width_mm", "1.6000")))
+                if head_mode in {"end", "both"}:
+                    drawing.add(drawing.polygon(arrow_head(end, start, head_length, head_width), fill="black"))
+                if head_mode in {"start", "both"}:
+                    drawing.add(drawing.polygon(arrow_head(start, end, head_length, head_width), fill="black"))
+            continue
+
+        if artwork_type == "rectangle":
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            width = float(to_decimal(artwork["width_mm"]))
+            height = float(to_decimal(artwork["height_mm"]))
+            x = float(to_decimal(artwork["x_mm"]))
+            y = float(to_decimal(artwork["y_mm"]))
+            anchor = str(artwork.get("anchor", "center"))
+            insert = (x - width / 2, y - height / 2) if anchor == "center" else (x, y)
+            drawing.add(drawing.rect(insert, (width, height), fill="black" if fill_enabled else "none", stroke="black" if stroke_enabled else "none", stroke_width=float(to_decimal(artwork.get("stroke_width_mm", "0.3000"))) if stroke_enabled else 0))
             continue
 
         if artwork_type == "circle":
@@ -150,6 +186,44 @@ def _draw_pdf_manual_artwork(pdf: canvas.Canvas, panel: Panel) -> None:
             path_object.moveTo(*points[0])
             path_object.curveTo(*points[1], *points[2], *points[3])
             pdf.drawPath(path_object, stroke=1, fill=0)
+            continue
+
+        if artwork_type in {"line", "arrow"}:
+            start = point(artwork["start"])
+            end = point(artwork["end"])
+            width_mm = float(to_decimal(artwork.get("width_mm", "0.4000")))
+            pdf.setLineWidth(width_mm * mm)
+            dash_pattern = reportlab_dash_pattern(str(artwork.get("style", "solid")), width_mm)
+            pdf.setDash(*([value * mm for value in dash_pattern] if dash_pattern else []))
+            pdf.line(start[0] * mm, start[1] * mm, end[0] * mm, end[1] * mm)
+            if artwork_type == "arrow":
+                head_mode = str(artwork.get("head", "end"))
+                head_length = float(to_decimal(artwork.get("head_length_mm", "2.0000")))
+                head_width = float(to_decimal(artwork.get("head_width_mm", "1.6000")))
+                for tip, tail in ((end, start), (start, end)):
+                    enabled = (tip == end and head_mode in {"end", "both"}) or (tip == start and head_mode in {"start", "both"})
+                    if enabled:
+                        polygon = arrow_head(tip, tail, head_length, head_width)
+                        path_object = pdf.beginPath()
+                        path_object.moveTo(polygon[0][0] * mm, polygon[0][1] * mm)
+                        for px, py in polygon[1:]:
+                            path_object.lineTo(px * mm, py * mm)
+                        path_object.close()
+                        pdf.drawPath(path_object, stroke=0, fill=1)
+            continue
+
+        if artwork_type == "rectangle":
+            fill_enabled = bool(artwork.get("fill", False))
+            stroke_enabled = bool(artwork.get("stroke", True))
+            width = float(to_decimal(artwork["width_mm"]))
+            height = float(to_decimal(artwork["height_mm"]))
+            x = float(to_decimal(artwork["x_mm"]))
+            y = float(to_decimal(artwork["y_mm"]))
+            if str(artwork.get("anchor", "center")) == "center":
+                x -= width / 2
+                y -= height / 2
+            pdf.setLineWidth(float(to_decimal(artwork.get("stroke_width_mm", "0.3000"))) * mm)
+            pdf.rect(x * mm, y * mm, width * mm, height * mm, stroke=1 if stroke_enabled else 0, fill=1 if fill_enabled else 0)
             continue
 
         if artwork_type == "circle":
@@ -278,14 +352,14 @@ def draw_svg(
             title_x,
             title_y,
             title_anchor,
-            algorithm_x,
-            algorithm_y,
-            algorithm_anchor,
+            alternative_x,
+            alternative_y,
+            alternative_anchor,
         ) = _identity_positions(panel)
         font = font_spec(panel)
         title_size = float(to_decimal(panel.style["title_size_mm"]))
-        algorithm_size = _algorithm_font_size(
-            algorithm, float(to_decimal(panel.style["algorithm_size_mm"]))
+        alternative_size = _alternative_font_size(
+            algorithm, float(to_decimal(panel.style.get("alternative_size_mm", panel.style.get("algorithm_size_mm", "3.0000"))))
         )
         title_attributes = {
             "text_anchor": "middle",
@@ -293,21 +367,21 @@ def draw_svg(
             "font_family": font.family,
             "font_weight": font.weight,
         }
-        algorithm_attributes = {
+        alternative_attributes = {
             "text_anchor": "middle",
-            "font_size": algorithm_size,
+            "font_size": alternative_size,
             "font_family": font.family,
             "font_weight": font.weight,
         }
         if title_anchor == "center":
             title_attributes["dominant_baseline"] = "middle"
-        if algorithm_anchor == "center":
-            algorithm_attributes["dominant_baseline"] = "middle"
+        if alternative_anchor == "center":
+            alternative_attributes["dominant_baseline"] = "middle"
         drawing.add(drawing.text(panel.name, insert=(title_x, title_y), **title_attributes))
         if algorithm:
             drawing.add(
                 drawing.text(
-                    algorithm, insert=(algorithm_x, algorithm_y), **algorithm_attributes
+                    algorithm, insert=(alternative_x, alternative_y), **alternative_attributes
                 )
             )
 
@@ -334,15 +408,12 @@ def draw_svg(
 
     if not artwork_only:
         for element in panel.elements:
-            drawing.add(
-                drawing.circle(
-                    (float(element.x_mm), float(element.y_mm)),
-                    float(element.diameter_mm / 2),
-                    fill="none" if cut_only else "white",
-                    stroke="black",
-                    stroke_width=0.15,
-                )
-            )
+            if element.shape == "circle":
+                drawing.add(drawing.circle((float(element.x_mm), float(element.y_mm)), float(element.opening_width_mm / 2), fill="none" if cut_only else "white", stroke="black", stroke_width=0.15))
+            else:
+                width = float(element.opening_width_mm)
+                height = float(element.opening_height_mm)
+                drawing.add(drawing.rect((float(element.x_mm) - width / 2, float(element.y_mm) - height / 2), (width, height), rx=(height / 2 if element.shape == "slot" else 0), ry=(height / 2 if element.shape == "slot" else 0), fill="none" if cut_only else "white", stroke="black", stroke_width=0.15))
 
     path.parent.mkdir(parents=True, exist_ok=True)
     drawing.save()
@@ -417,25 +488,25 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
         title_x,
         title_y,
         title_anchor,
-        algorithm_x,
-        algorithm_y,
-        algorithm_anchor,
+        alternative_x,
+        alternative_y,
+        alternative_anchor,
     ) = _identity_positions(panel)
     pdf_font = reportlab_font(panel)
     title_size_mm = float(to_decimal(panel.style["title_size_mm"]))
-    algorithm_size_mm = _algorithm_font_size(
-        algorithm, float(to_decimal(panel.style["algorithm_size_mm"]))
+    alternative_size_mm = _alternative_font_size(
+        algorithm, float(to_decimal(panel.style.get("alternative_size_mm", panel.style.get("algorithm_size_mm", "3.0000"))))
     )
     if title_anchor == "center":
         title_y += title_size_mm * 0.35
-    if algorithm_anchor == "center":
-        algorithm_y += algorithm_size_mm * 0.35
+    if alternative_anchor == "center":
+        alternative_y += alternative_size_mm * 0.35
     pdf.setFillColorRGB(0, 0, 0)
     pdf.setFont(pdf_font, title_size_mm * mm)
     pdf.drawCentredString(title_x * mm, title_y * mm, panel.name)
     if algorithm:
-        pdf.setFont(pdf_font, algorithm_size_mm * mm)
-        pdf.drawCentredString(algorithm_x * mm, algorithm_y * mm, algorithm)
+        pdf.setFont(pdf_font, alternative_size_mm * mm)
+        pdf.drawCentredString(alternative_x * mm, alternative_y * mm, algorithm)
 
     for element in panel.elements:
         label = element.raw.get("label")
@@ -454,13 +525,13 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
     pdf.setStrokeColorRGB(0, 0, 0)
     pdf.setLineWidth(0.15 * mm)
     for element in panel.elements:
-        pdf.circle(
-            float(element.x_mm) * mm,
-            float(element.y_mm) * mm,
-            float(element.diameter_mm / 2) * mm,
-            stroke=1,
-            fill=1,
-        )
+        if element.shape == "circle":
+            pdf.circle(float(element.x_mm) * mm, float(element.y_mm) * mm, float(element.opening_width_mm / 2) * mm, stroke=1, fill=1)
+        else:
+            width = float(element.opening_width_mm)
+            height = float(element.opening_height_mm)
+            radius = height / 2 if element.shape == "slot" else 0
+            pdf.roundRect((float(element.x_mm) - width / 2) * mm, (float(element.y_mm) - height / 2) * mm, width * mm, height * mm, radius * mm, stroke=1, fill=1)
     pdf.showPage()
     pdf.save()
 
@@ -483,10 +554,30 @@ def draw_dxf(panel: Panel, path: Path) -> None:
         dxfattribs={"layer": "CUT"},
     )
     for element in panel.elements:
-        modelspace.add_circle(
-            (float(element.x_mm), float(panel.height_mm - element.y_mm)),
-            float(element.diameter_mm / 2),
-            dxfattribs={"layer": "CUT"},
-        )
+        center = (float(element.x_mm), float(panel.height_mm - element.y_mm))
+        if element.shape == "circle":
+            modelspace.add_circle(center, float(element.opening_width_mm / 2), dxfattribs={"layer": "CUT"})
+        else:
+            width = float(element.opening_width_mm)
+            height = float(element.opening_height_mm)
+            left = center[0] - width / 2
+            bottom = center[1] - height / 2
+            if element.shape == "rectangle":
+                modelspace.add_lwpolyline([(left,bottom),(left+width,bottom),(left+width,bottom+height),(left,bottom+height)], close=True, dxfattribs={"layer":"CUT"})
+            else:
+                # Slotted openings are represented as two semicircular ends joined by tangent lines.
+                radius = min(width, height) / 2
+                if width >= height:
+                    x1, x2 = center[0] - width/2 + radius, center[0] + width/2 - radius
+                    modelspace.add_arc((x1,center[1]), radius, 90, 270, dxfattribs={"layer":"CUT"})
+                    modelspace.add_arc((x2,center[1]), radius, -90, 90, dxfattribs={"layer":"CUT"})
+                    modelspace.add_line((x1,center[1]+radius),(x2,center[1]+radius), dxfattribs={"layer":"CUT"})
+                    modelspace.add_line((x1,center[1]-radius),(x2,center[1]-radius), dxfattribs={"layer":"CUT"})
+                else:
+                    y1, y2 = center[1] - height/2 + radius, center[1] + height/2 - radius
+                    modelspace.add_arc((center[0],y1), radius, 180, 360, dxfattribs={"layer":"CUT"})
+                    modelspace.add_arc((center[0],y2), radius, 0, 180, dxfattribs={"layer":"CUT"})
+                    modelspace.add_line((center[0]-radius,y1),(center[0]-radius,y2), dxfattribs={"layer":"CUT"})
+                    modelspace.add_line((center[0]+radius,y1),(center[0]+radius,y2), dxfattribs={"layer":"CUT"})
     path.parent.mkdir(parents=True, exist_ok=True)
     document.saveas(path)

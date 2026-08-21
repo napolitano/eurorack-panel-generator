@@ -9,7 +9,7 @@
 
 **Eurorack Panel Generator** (`eurorack-panelgen`) is a general-purpose, declarative front-panel generator for Eurorack modules. A panel is described in YAML; panelgen turns that description into reproducible KiCad projects and, when requested, PCB-manufacturing, print-overlay, and metal-fabrication assets.
 
-Panelgen is **not tied to a specific module, firmware, algorithm family, or panel design**. The smallest valid project is one `panel.yaml`. Optional inputs add build-matrix identities, manufacturing variants, fonts, and reusable vector artwork only when a project needs them.
+Panelgen is **not tied to a specific module, firmware, algorithm family, or panel design**. The smallest valid project is one `panel.yaml`. Optional inputs add derived panel alternatives, manufacturing variants, fonts, and reusable vector artwork only when a project needs them.
 
 > **Status: unreleased / pre-alpha.** There is no stable release yet. The CLI, YAML schemas, and generated geometry may change before `0.1.0`. Always review generated manufacturing data before ordering hardware.
 
@@ -24,7 +24,7 @@ panel.yaml                         required
 ├── artwork / SVG assets
 └── generated-file metadata
 
-algorithms.yaml                    optional build matrix
+alternatives.yaml                  optional panel overrides
 variants/*.yaml                    optional output policies
 assets/*.svg                       optional reusable artwork
         │
@@ -49,7 +49,7 @@ No template `.kicad_pcb` or `.kicad_pro` is required.
 - semantic jack-to-control relationships with Bézier, rounded-orthogonal, or `wurly` paths;
 - solid, dashed, and dotted connection strokes;
 - native circles and free-standing text as panel artwork;
-- external SVG assets for logos, pictograms, symbols, and other reusable vector graphics;
+- external SVG assets for pictograms, symbols, decorations, and other reusable vector graphics;
 - semantic `primary` / `accent` artwork mapped by output variants;
 - generated KiCad sheet metadata, project variables, grid origin, and provenance comments;
 - separate generated-design licensing metadata and optional MOQ additional permission.
@@ -77,25 +77,25 @@ python panelgen.py build \
   --output-dir build/frontpanel
 ```
 
-With no `--variants`, panelgen uses the built-in **KiCad Standard** PCB variant. With no `--algorithms`, exactly one static panel is generated.
+With no `--variants`, panelgen uses the built-in **KiCad Standard** PCB variant. With no `--alternatives`, exactly one static panel is generated.
 
-The checked-in [Quantizer example](examples/quantizer/) demonstrates this simplest model, including external SVG pictograms and native ring artwork.
+The checked-in [Quantizer example](examples/FreeModular/Quantizer/) demonstrates this simplest model, including external SVG pictograms and native ring artwork.
 
-## Optional build matrices and manufacturing variants
+## Optional panel alternatives and manufacturing variants
 
-Projects that intentionally produce multiple labeled editions can add `--algorithms`. Projects that need more than the built-in KiCad Standard output can add `--variants`.
+Projects that derive several related panel designs from one base definition can add `--alternatives`. Alternatives can override, add, or remove elements and artwork; they are not limited to labels. Projects that need more than the built-in KiCad Standard output can add `--variants`.
 
 ```bash
 python panelgen.py build \
-  --panel examples/drift/panel.yaml \
-  --algorithms examples/drift/algorithms.yaml \
-  --variants examples/drift/variants \
+  --panel examples/FreeModular/Drift/panel.yaml \
+  --alternatives examples/FreeModular/Drift/alternatives.yaml \
+  --variants examples/FreeModular/Drift/variants \
   --output-dir build/matrix-example
 ```
 
-The checked-in Drift fixture exists because it exercises the optional matrix and variant machinery at scale. It is an advanced regression/example project, **not the product model of panelgen**.
+The checked-in Drift fixture exists because it exercises the optional alternatives and variant machinery at scale. It is an advanced regression/example project, **not the product model of panelgen**.
 
-See [Examples](docs/examples.md) for the distinction between static and matrix-driven projects.
+See [Alternatives](docs/alternatives.md) and [Examples](docs/examples.md) for the distinction between a base panel, derived panel alternatives, and manufacturing variants.
 
 ## Manufacturing export
 
@@ -136,7 +136,7 @@ Reusable artwork belongs next to the panel definition and is referenced declarat
 frontpanel/
 ├── panel.yaml
 └── assets/
-    ├── logo.svg
+    ├── mode-symbol.svg
     └── mode-icon.svg
 ```
 
@@ -170,7 +170,7 @@ my-module/
 ├── frontpanel/
 │   ├── panel.yaml                  # required
 │   ├── assets/                     # optional
-│   ├── algorithms.yaml             # optional
+│   ├── alternatives.yaml             # optional
 │   └── variants/                   # optional
 ├── tools/
 │   └── eurorack-panel-generator/  # pinned submodule
@@ -189,6 +189,7 @@ Repository Markdown is canonical; the GitHub Wiki is generated from `docs/`.
 - [CLI Reference](docs/cli-reference.md)
 - [Core Concepts](docs/concepts.md)
 - [Complete YAML Reference](docs/yaml-reference.md)
+- [Panel Alternatives](docs/alternatives.md)
 - [Variant Definitions](docs/variants.md)
 - [Manufacturing and Gerber Packaging](docs/manufacturing.md)
 - [Best-Practice Submodule Integration](integration/README.md)
@@ -202,7 +203,7 @@ Repository Markdown is canonical; the GitHub Wiki is generated from `docs/`.
 
 ## Source quality
 
-The codebase uses descriptive names, unit-bearing mechanical identifiers, type annotations, and Python docstrings. Doxygen builds a browsable source reference; CI checks source documentation, Python compilation, Ruff, JSON/YAML contracts, tests/coverage, package metadata, representative static and matrix panel generation, and KiCad manufacturing export.
+The codebase uses descriptive names, unit-bearing mechanical identifiers, type annotations, and Python docstrings. Doxygen builds a browsable source reference; CI checks source documentation, Python compilation, Ruff, JSON/YAML contracts, tests/coverage, package metadata, representative static, complex, and alternative-panel generation, and KiCad manufacturing export.
 
 ```bash
 make lint

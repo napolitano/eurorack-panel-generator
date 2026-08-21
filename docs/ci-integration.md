@@ -45,7 +45,7 @@ jobs:
             --panel frontpanel/panel.yaml \
             --output-dir "$GITHUB_WORKSPACE/build/frontpanels"
 
-          # Add --algorithms and/or --variants only when this host project uses them.
+          # Add --alternatives and/or --variants only when this host project uses them.
 
       - name: KiCad DRC and Gerber ZIP export
         run: |

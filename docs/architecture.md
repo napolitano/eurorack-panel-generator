@@ -8,7 +8,7 @@ remains authoritative for PCB DRC and manufacturing export.
 panel.yaml ─────────────────► validated panel model
    │                                  │
    ├─ [assets]                        │
-   ├─ [algorithms.yaml] ─────► optional build expansion
+   ├─ [alternatives.yaml] ─────► optional build expansion
    └─ [variants/*.yaml] ─────► optional output policies
                                       │
                    ┌────────┼─────────┐
@@ -38,7 +38,7 @@ panel.yaml ─────────────────► validated pane
 
 ## One panel model, optional expansion
 
-The renderer starts from one validated `panel.yaml`. A static build stops there and produces one target with the built-in KiCad Standard policy. Optional algorithm and variant inputs expand the target set; they do not alter the fact that the physical panel model is the core abstraction.
+The renderer starts from one validated `panel.yaml`. A static build stops there and produces one target with the built-in KiCad Standard policy. Optional alternative and variant inputs expand the target set; they do not alter the fact that the physical panel model is the core abstraction.
 
 This distinction is deliberate: panelgen remains useful for ordinary fixed front panels as well as product families that need matrix generation.
 

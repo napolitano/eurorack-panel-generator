@@ -14,7 +14,7 @@ from eurorack_panelgen.model import load_panel
 from eurorack_panelgen.svg_assets import svg_asset_geometry
 
 ROOT = Path(__file__).parents[1]
-QUANTIZER = ROOT / "examples/quantizer"
+QUANTIZER = ROOT / "examples/FreeModular/Quantizer"
 
 
 def _test_font() -> Path:
@@ -61,7 +61,7 @@ def test_quantizer_example_contains_ring_and_external_svg_assets():
 
     assert len(circles) == 12
     assert sum(bool(item.get("fill")) for item in circles) == 5
-    assert len(svg_assets) == 13  # 12 note pictograms plus the Free Modular logo.
+    assert len(svg_assets) == 12  # Twelve extracted note pictograms; examples intentionally contain no logos.
     assert all((QUANTIZER / item["file"]).is_file() for item in svg_assets)
 
 
@@ -72,6 +72,25 @@ def test_quantizer_jack_labels_use_compact_override():
     jack_labels = [element.raw["label"] for element in panel.elements if element.type == "jack"]
     assert len(jack_labels) == 8
     assert {label["size_mm"] for label in jack_labels} == {"2.2000"}
+
+
+def test_quantizer_control_and_channel_labels_use_intended_sizes():
+    """Lock the compact menu-button and channel-heading typography used by the example."""
+
+    panel = load_panel(QUANTIZER / "panel.yaml")
+    button_labels = {
+        element.id: element.raw["label"]["size_mm"]
+        for element in panel.elements
+        if element.id in {"shift", "load", "save"}
+    }
+    assert button_labels == {"shift": "2.0000", "load": "2.0000", "save": "2.0000"}
+
+    channel_text = {
+        item["id"]: item["size_mm"]
+        for item in panel.artwork
+        if item["id"] in {"channel-a-label", "channel-b-label"}
+    }
+    assert channel_text == {"channel-a-label": "2.7500", "channel-b-label": "2.7500"}
 
 
 def test_svg_asset_geometry_preserves_requested_panel_placement():
@@ -117,5 +136,6 @@ def test_kicad_renderer_emits_svg_polygons_and_ring_circles(tmp_path: Path):
     text = board.read_text(encoding="utf-8")
 
     assert text.count("(gr_poly") > 100
-    assert text.count("(gr_circle") >= len(panel.elements) + 12
+    assert text.count("(gr_circle") >= 12
+    assert text.count("np_thru_hole") >= len(panel.elements)
     assert 'layer "F.SilkS"' in text

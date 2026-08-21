@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the expected shape of a complete Drift example build."""
+"""Validate the expected shape of the advanced alternatives example build."""
 
 from __future__ import annotations
 
@@ -13,13 +13,11 @@ TIMESTAMP_RE = re.compile(r"\d{8}T\d{6}Z")
 
 
 def check_generated_tree(root: Path) -> None:
-    """Validate the generated pre-manufacturing Drift matrix."""
+    """Validate the generated pre-manufacturing alternatives matrix."""
 
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
-    if manifest["algorithm_count"] != 28:
-        raise SystemExit(f"expected 28 algorithms, got {manifest['algorithm_count']}")
-    if manifest["bank_count"] != 7:
-        raise SystemExit(f"expected 7 banks, got {manifest['bank_count']}")
+    if manifest["alternative_count"] != 28:
+        raise SystemExit(f"expected 28 alternatives, got {manifest['alternative_count']}")
     expected_variants = {"metal", "overlay", "pcb-enig", "pcb-standard"}
     if set(manifest["variants"]) != expected_variants:
         raise SystemExit(f"unexpected variants: {manifest['variants']}")
@@ -56,7 +54,7 @@ def check_gerber_packages(root: Path) -> None:
 
 
 def main() -> None:
-    """Parse options and enforce the requested Drift build contract."""
+    """Parse options and enforce the requested alternatives build contract."""
 
     parser = argparse.ArgumentParser()
     parser.add_argument("output_dir", type=Path)
@@ -65,7 +63,7 @@ def main() -> None:
     check_generated_tree(arguments.output_dir)
     if arguments.require_gerbers:
         check_gerber_packages(arguments.output_dir)
-    print("Generated Drift build contract passed.")
+    print("Generated alternatives build contract passed.")
 
 
 if __name__ == "__main__":

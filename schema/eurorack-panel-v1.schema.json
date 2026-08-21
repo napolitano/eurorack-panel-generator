@@ -173,7 +173,7 @@
         "module": {
           "$ref": "#/$defs/identityEntry"
         },
-        "algorithm": {
+        "alternative": {
           "$ref": "#/$defs/identityEntry"
         }
       },
@@ -184,7 +184,7 @@
       "required": [
         "font_id",
         "title_size_mm",
-        "algorithm_size_mm",
+        "alternative_size_mm",
         "label_size_mm",
         "silk_thickness_mm"
       ],
@@ -194,9 +194,6 @@
           "minLength": 1
         },
         "title_size_mm": {
-          "$ref": "#/$defs/mm"
-        },
-        "algorithm_size_mm": {
           "$ref": "#/$defs/mm"
         },
         "label_size_mm": {
@@ -224,6 +221,9 @@
           "$ref": "#/$defs/mm"
         },
         "generic_label_baseline_gap_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "alternative_size_mm": {
           "$ref": "#/$defs/mm"
         }
       },
@@ -357,8 +357,7 @@
         "id",
         "type",
         "x_mm",
-        "y_mm",
-        "diameter_mm"
+        "y_mm"
       ],
       "properties": {
         "id": {
@@ -374,7 +373,10 @@
             "led",
             "button",
             "switch",
-            "hole"
+            "hole",
+            "display",
+            "connector",
+            "cutout"
           ]
         },
         "x_mm": {
@@ -406,6 +408,19 @@
         },
         "scale": {
           "type": "object"
+        },
+        "shape": {
+          "enum": [
+            "circle",
+            "rectangle",
+            "slot"
+          ]
+        },
+        "width_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "height_mm": {
+          "$ref": "#/$defs/mm"
         }
       },
       "additionalProperties": false
@@ -433,6 +448,14 @@
             "type": {
               "const": "bezier"
             },
+            "points": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/point"
+              }
+            },
             "width_mm": {
               "$ref": "#/$defs/mm"
             },
@@ -442,14 +465,101 @@
                 "dashed",
                 "dotted"
               ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "type",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
             },
-            "points": {
-              "type": "array",
-              "minItems": 4,
-              "maxItems": 4,
-              "items": {
-                "$ref": "#/$defs/point"
-              }
+            "semantic": {
+              "enum": [
+                "primary",
+                "accent"
+              ]
+            },
+            "type": {
+              "const": "line"
+            },
+            "start": {
+              "$ref": "#/$defs/point"
+            },
+            "end": {
+              "$ref": "#/$defs/point"
+            },
+            "width_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "style": {
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "type",
+            "x_mm",
+            "y_mm",
+            "width_mm",
+            "height_mm"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "semantic": {
+              "enum": [
+                "primary",
+                "accent"
+              ]
+            },
+            "type": {
+              "const": "rectangle"
+            },
+            "x_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "y_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "width_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "height_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "anchor": {
+              "enum": [
+                "center",
+                "top-left"
+              ]
+            },
+            "fill": {
+              "type": "boolean"
+            },
+            "stroke": {
+              "type": "boolean"
+            },
+            "stroke_width_mm": {
+              "$ref": "#/$defs/mm"
             }
           },
           "additionalProperties": false
@@ -503,6 +613,105 @@
           "required": [
             "id",
             "type",
+            "start",
+            "end"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "semantic": {
+              "enum": [
+                "primary",
+                "accent"
+              ]
+            },
+            "type": {
+              "const": "arrow"
+            },
+            "start": {
+              "$ref": "#/$defs/point"
+            },
+            "end": {
+              "$ref": "#/$defs/point"
+            },
+            "width_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "style": {
+              "enum": [
+                "solid",
+                "dashed",
+                "dotted"
+              ]
+            },
+            "head": {
+              "enum": [
+                "start",
+                "end",
+                "both"
+              ]
+            },
+            "head_length_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "head_width_mm": {
+              "$ref": "#/$defs/mm"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "type",
+            "text",
+            "x_mm",
+            "y_mm",
+            "size_mm"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "semantic": {
+              "enum": [
+                "primary",
+                "accent"
+              ]
+            },
+            "type": {
+              "const": "text"
+            },
+            "text": {
+              "type": "string"
+            },
+            "x_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "y_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "size_mm": {
+              "$ref": "#/$defs/mm"
+            },
+            "anchor": {
+              "enum": [
+                "baseline-center",
+                "center"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "id",
+            "type",
             "file",
             "x_mm",
             "y_mm",
@@ -524,9 +733,7 @@
               "const": "svg"
             },
             "file": {
-              "type": "string",
-              "minLength": 1,
-              "pattern": "\\.svg$"
+              "type": "string"
             },
             "x_mm": {
               "$ref": "#/$defs/mm"
@@ -543,52 +750,6 @@
             "anchor": {
               "enum": [
                 "top-left",
-                "center"
-              ]
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "required": [
-            "id",
-            "type",
-            "text",
-            "x_mm",
-            "y_mm",
-            "size_mm"
-          ],
-          "properties": {
-            "id": {
-              "type": "string",
-              "minLength": 1
-            },
-            "type": {
-              "const": "text"
-            },
-            "semantic": {
-              "enum": [
-                "primary",
-                "accent"
-              ]
-            },
-            "text": {
-              "type": "string",
-              "minLength": 1
-            },
-            "x_mm": {
-              "$ref": "#/$defs/mm"
-            },
-            "y_mm": {
-              "$ref": "#/$defs/mm"
-            },
-            "size_mm": {
-              "$ref": "#/$defs/mm"
-            },
-            "anchor": {
-              "enum": [
-                "baseline-center",
                 "center"
               ]
             }

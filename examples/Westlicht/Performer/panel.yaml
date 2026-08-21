@@ -1,0 +1,141 @@
+schema: eurorack-panel/v1
+panel:
+  id: performer
+  name: Performer
+  format: eurorack-3u
+  hp: 34
+  width_mm: '172.5000'
+  height_mm: '128.2700'
+  thickness_mm: '1.6000'
+metadata:
+  revision: Unreleased
+  comments:
+  - Complex example derived from Westlicht Performer frontpanel.kicad_pcb
+  - Brand logo geometry intentionally excluded
+fonts:
+  ubuntu_medium:
+    family: Ubuntu
+    style: Medium
+    weight: 500
+    kicad_face: Ubuntu
+identity:
+  module:
+    x_mm: '86.2500'
+    y_mm: '8.0000'
+    anchor: baseline
+style:
+  font_id: ubuntu_medium
+  title_size_mm: '4.0000'
+  alternative_size_mm: '3.0000'
+  label_size_mm: '2.2000'
+  silk_thickness_mm: '0.3000'
+  link_width_mm: '0.5000'
+  enig_mask_expansion_mm: '0.0000'
+  copper_edge_clearance_mm: '0.5000'
+kicad:
+  paper: auto
+  panel_origin:
+    x_mm: '20.0000'
+    y_mm: '20.0000'
+  grid_origin: panel
+elements:
+- id: encoder
+  type: encoder
+  x_mm: '31.7500'
+  y_mm: '48.2600'
+  diameter_mm: '7.1000'
+  cap_diameter_mm: '15.0000'
+- id: display
+  type: display
+  shape: rectangle
+  x_mm: '85.7250'
+  y_mm: '48.0750'
+  width_mm: '82.0000'
+  height_mm: '22.0000'
+- id: button_1
+  type: button
+  shape: rectangle
+  x_mm: '55.2450'
+  y_mm: '74.2950'
+  width_mm: '10.0000'
+  height_mm: '5.1000'
+- id: button_2
+  type: button
+  shape: rectangle
+  x_mm: '70.4850'
+  y_mm: '74.2950'
+  width_mm: '10.0000'
+  height_mm: '5.1000'
+- id: button_3
+  type: button
+  shape: rectangle
+  x_mm: '85.7250'
+  y_mm: '74.2950'
+  width_mm: '10.0000'
+  height_mm: '5.1000'
+- id: button_4
+  type: button
+  shape: rectangle
+  x_mm: '100.9650'
+  y_mm: '74.2950'
+  width_mm: '10.0000'
+  height_mm: '5.1000'
+- id: button_5
+  type: button
+  shape: rectangle
+  x_mm: '116.2050'
+  y_mm: '74.2950'
+  width_mm: '10.0000'
+  height_mm: '5.1000'
+- id: microsd
+  type: connector
+  shape: rectangle
+  x_mm: '10.5600'
+  y_mm: '24.4150'
+  width_mm: '13.8000'
+  height_mm: '2.4000'
+- id: usb
+  type: connector
+  shape: rectangle
+  x_mm: '10.1600'
+  y_mm: '16.8650'
+  width_mm: '13.1000'
+  height_mm: '6.2200'
+- id: rack_top_left
+  type: mounting_hole
+  shape: slot
+  x_mm: '7.0000'
+  y_mm: '3.0000'
+  width_mm: '7.0000'
+  height_mm: '3.4000'
+- id: rack_bottom_left
+  type: mounting_hole
+  shape: slot
+  x_mm: '7.0000'
+  y_mm: '125.2700'
+  width_mm: '7.0000'
+  height_mm: '3.4000'
+- id: rack_top_right
+  type: mounting_hole
+  shape: slot
+  x_mm: '165.5000'
+  y_mm: '3.0000'
+  width_mm: '7.0000'
+  height_mm: '3.4000'
+- id: rack_bottom_right
+  type: mounting_hole
+  shape: slot
+  x_mm: '165.5000'
+  y_mm: '125.2700'
+  width_mm: '7.0000'
+  height_mm: '3.4000'
+artwork:
+- id: performer-silkscreen
+  type: svg
+  semantic: primary
+  file: assets/performer-silkscreen.svg
+  x_mm: '0.0000'
+  y_mm: '0.0000'
+  width_mm: '172.5000'
+  height_mm: '128.2700'
+  anchor: top-left

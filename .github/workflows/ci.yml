@@ -154,17 +154,23 @@ jobs:
       - name: Validate and generate representative fixtures
         run: |
           # Static panel: proves panel.yaml is sufficient and the built-in KiCad Standard default works.
-          panelgen validate --panel examples/quantizer/panel.yaml
+          panelgen validate --panel examples/FreeModular/Quantizer/panel.yaml
           panelgen build \
-            --panel examples/quantizer/panel.yaml \
+            --panel examples/FreeModular/Quantizer/panel.yaml \
             --output-dir "$GITHUB_WORKSPACE/build/quantizer"
 
-          # Advanced stress fixture: optional matrix plus explicit output variants.
-          panelgen validate --panel examples/drift/panel.yaml
+          # Complex static panel: rectangular cutouts, slots, encoder and imported SVG artwork.
+          panelgen validate --panel examples/Westlicht/Performer/panel.yaml
           panelgen build \
-            --panel examples/drift/panel.yaml \
-            --algorithms examples/drift/algorithms.yaml \
-            --variants examples/drift/variants \
+            --panel examples/Westlicht/Performer/panel.yaml \
+            --output-dir "$GITHUB_WORKSPACE/build/performer"
+
+          # Advanced stress fixture: optional alternatives plus explicit output variants.
+          panelgen validate --panel examples/FreeModular/Drift/panel.yaml
+          panelgen build \
+            --panel examples/FreeModular/Drift/panel.yaml \
+            --alternatives examples/FreeModular/Drift/alternatives.yaml \
+            --variants examples/FreeModular/Drift/variants \
             --output-dir "$GITHUB_WORKSPACE/build/matrix-example"
       - name: Verify matrix fixture manifest
         run: python scripts/check_build.py build/matrix-example
@@ -179,7 +185,7 @@ jobs:
             -v "$FONT_DIR:$FONT_DIR:ro" \
             -w /work \
             kicad/kicad:10.0.5 \
-            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./scripts/export_kicad.sh build/quantizer; bash ./scripts/export_kicad.sh build/matrix-example'
+            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./scripts/export_kicad.sh build/quantizer; bash ./scripts/export_kicad.sh build/performer; bash ./scripts/export_kicad.sh build/matrix-example'
       - name: Verify manufacturing ZIP packages
         run: python scripts/check_build.py build/matrix-example --require-gerbers
       - uses: actions/upload-artifact@v7
@@ -187,6 +193,7 @@ jobs:
           name: representative-frontpanels
           path: |
             build/quantizer/
+            build/performer/
             build/matrix-example/
           if-no-files-found: error
           retention-days: 14
@@ -206,6 +213,8 @@ jobs:
           PACKAGE: ${{ needs.package.result }}
           INTEGRATION: ${{ needs.integration.result }}
         run: |
+          printf 'Quality: %s\nTests: %s\nCoverage: %s\nPackage: %s\nIntegration: %s\n' \
+            "$QUALITY" "$TESTS" "$COVERAGE" "$PACKAGE" "$INTEGRATION"
           for result in "$QUALITY" "$TESTS" "$COVERAGE" "$PACKAGE" "$INTEGRATION"; do
             test "$result" = success
           done

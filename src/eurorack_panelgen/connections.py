@@ -136,8 +136,9 @@ def _rounded_path(control: Element, jack: Element, connection: dict) -> tuple[Po
     start = (float(control.x_mm), float(control.y_mm))
     end = (float(jack.x_mm), float(jack.y_mm))
     corner_radius = float(to_decimal(connection.get("corner_radius_mm", "2.0000")))
-    midpoint_y = (start[1] + end[1]) / 2.0
-    skeleton = [start, (start[0], midpoint_y), (end[0], midpoint_y), end]
+    # Route vertically first and perform the rounded turn on the target object's Y level.
+    # This keeps the visual bend associated with the connector rather than floating mid-panel.
+    skeleton = [start, (start[0], end[1]), end]
 
     result: list[Point2D] = [start]
     for index in range(1, len(skeleton) - 1):
