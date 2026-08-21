@@ -6,7 +6,7 @@ import argparse
 import json
 import shutil
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 from . import __version__
 from .fonts import resolve_font_file
@@ -295,7 +295,14 @@ def build(
                         destination / f"{base_name}.kicad_pcb",
                         metadata,
                     )
-                    render_project(destination / f"{base_name}.kicad_pro")
+                    render_project(
+                        panel,
+                        bank,
+                        algorithm_name,
+                        variant,
+                        destination / f"{base_name}.kicad_pro",
+                        metadata,
+                    )
                     (destination / "fabrication.json").write_text(
                         json.dumps(variant.get("fabrication", {}), indent=2) + "\n",
                         encoding="utf-8",

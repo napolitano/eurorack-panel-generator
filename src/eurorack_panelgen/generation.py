@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -28,13 +28,13 @@ class GenerationMetadata:
     def iso_timestamp(self) -> str:
         """Return an unambiguous UTC timestamp suitable for human-readable notices."""
 
-        return self.generated_at.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return self.generated_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     @property
     def filename_timestamp(self) -> str:
         """Return a compact UTC timestamp safe for filenames."""
 
-        return self.generated_at.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        return self.generated_at.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
 def generation_time_from_environment() -> datetime:
@@ -43,10 +43,10 @@ def generation_time_from_environment() -> datetime:
     source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
     if source_date_epoch is not None:
         try:
-            return datetime.fromtimestamp(int(source_date_epoch), tz=timezone.utc)
+            return datetime.fromtimestamp(int(source_date_epoch), tz=UTC)
         except ValueError as exc:
             raise ValueError("SOURCE_DATE_EPOCH must be an integer Unix timestamp") from exc
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def make_generation_metadata(panel_source: str | Path) -> GenerationMetadata:
@@ -103,7 +103,7 @@ def generated_license_document(panel_raw: dict[str, Any], metadata: GenerationMe
 
     settings = generated_license_settings(panel_raw)
     permission = minimum_order_permission_text(settings)
-    year = metadata.generated_at.astimezone(timezone.utc).year
+    year = metadata.generated_at.astimezone(UTC).year
     lines = [
         "# License for Generated Panel Design Files",
         "",

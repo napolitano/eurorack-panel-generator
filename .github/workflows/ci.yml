@@ -172,7 +172,7 @@ jobs:
             -v "$FONT_DIR:$FONT_DIR:ro" \
             -w /work \
             kicad/kicad:10.0.5 \
-            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; ./scripts/export_kicad.sh build/drift-frontpanels'
+            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./scripts/export_kicad.sh build/drift-frontpanels'
       - name: Verify manufacturing ZIP packages
         run: python scripts/check_build.py build/drift-frontpanels --require-gerbers
       - uses: actions/upload-artifact@v7

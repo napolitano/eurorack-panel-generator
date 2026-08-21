@@ -102,8 +102,10 @@ This repository itself gates:
 
 ## Wiki synchronization
 
-The Wiki sync is separate because GitHub Wikis are separate Git repositories. `docs/` remains canonical;
-the workflow builds managed pages and pushes them using the dedicated `WIKI_PUSH_TOKEN`.
+The Wiki sync is separate because GitHub Wikis are separate Git repositories. `docs/` remains canonical.
+The workflow first tries `GITHUB_TOKEN`; when GitHub refuses access to the separate Wiki Git remote, it
+uses the repository secret `WIKI_PUSH_TOKEN`. The latter must contain a repository-scoped token with
+Contents read/write permission. A missing token is therefore not confused with an uninitialized Wiki.
 
 <p align="center">
   From Munich with 🖤

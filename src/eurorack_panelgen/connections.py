@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from math import cos, hypot, pi, sin
-from typing import Iterable
+from math import hypot, pi, sin
 
 from .model import Element, Panel, to_decimal
 
@@ -225,7 +225,7 @@ def iter_segments(points: Iterable[Point2D]) -> Iterable[tuple[Point2D, Point2D]
     """Yield consecutive line segments from a sampled path."""
 
     point_list = list(points)
-    return zip(point_list, point_list[1:])
+    return zip(point_list, point_list[1:], strict=False)
 
 
 def svg_dash_array(line_style: str, width_mm: float) -> str | None:

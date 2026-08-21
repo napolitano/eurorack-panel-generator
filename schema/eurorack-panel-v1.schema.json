@@ -84,6 +84,9 @@
     },
     "kicad": {
       "$ref": "#/$defs/kicad"
+    },
+    "metadata": {
+      "$ref": "#/$defs/metadata"
     }
   },
   "additionalProperties": false,
@@ -251,6 +254,9 @@
           "$ref": "#/$defs/mm"
         },
         "y_mm": {
+          "$ref": "#/$defs/mm"
+        },
+        "size_mm": {
           "$ref": "#/$defs/mm"
         }
       },
@@ -509,6 +515,25 @@
             "panel",
             "page"
           ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "company": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string"
+        },
+        "comments": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "string"
+          }
         }
       },
       "additionalProperties": false

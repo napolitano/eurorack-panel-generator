@@ -214,6 +214,11 @@ def validate_panel(panel: Panel) -> None:
         if axis_name in panel_origin and to_decimal(panel_origin[axis_name]) < 0:
             raise ValueError(f"kicad.panel_origin.{axis_name} must not be negative")
 
+    metadata_settings = panel.raw.get("metadata", {})
+    metadata_comments = metadata_settings.get("comments", [])
+    if not isinstance(metadata_comments, list) or len(metadata_comments) > 4:
+        raise ValueError("metadata.comments must be a list containing at most 4 entries")
+
     font_id = panel.style.get("font_id", "default")
     if font_id not in panel.fonts:
         raise ValueError(f"unknown style.font_id {font_id!r}")
@@ -299,6 +304,13 @@ def validate_panel(panel: Panel) -> None:
             "generated_files_license.minimum_order_exception.batches_per_calendar_year must be >= 1"
         )
 
+
+
+def label_text_size(panel: Panel, element: Element) -> Decimal:
+    """Return the element label size, honoring an optional per-label override."""
+
+    label = element.raw.get("label") or {}
+    return to_decimal(label.get("size_mm", panel.style["label_size_mm"]))
 
 def label_position(panel: Panel, element: Element) -> tuple[Decimal, Decimal]:
     """Resolve a label anchor from visible Eurorack hardware geometry."""

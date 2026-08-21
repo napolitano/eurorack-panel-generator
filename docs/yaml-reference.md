@@ -38,6 +38,7 @@ A panel definition has this structure:
 ```yaml
 schema: eurorack-panel/v1
 panel: {}
+metadata: {}               # optional KiCad drawing-sheet metadata
 fonts: {}
 identity: {}
 style: {}
@@ -85,6 +86,29 @@ panel:
 Panelgen deliberately does not derive an unknown actual fabrication width from `hp × 5.08 mm`. If a
 published actual-width entry is unavailable, supply `width_mm` explicitly. This prevents a convenient
 nominal rack pitch from silently becoming an invented manufacturing dimension.
+
+### KiCad drawing-sheet metadata
+
+Use the optional top-level `metadata` block to populate KiCad's native title block:
+
+```yaml
+metadata:
+  company: Axel Napolitano
+  revision: Unreleased
+  comments:
+    - Free Modular Drift algorithm-specific front panel
+```
+
+| Key | Required | Meaning |
+| --- | --- | --- |
+| `company` | no | Company/author string written to the KiCad title block. If omitted, panelgen falls back to `generated_files_license.copyright_holder`. |
+| `revision` | no | Revision text written to the KiCad title block. |
+| `comments` | no | Up to four additional title-block comments. Panelgen reserves the other comment slots for bank, variant, generator/source, and license traceability. |
+
+For every generated PCB, panelgen also writes the build-specific title, generation date, bank, variant,
+generator version, source YAML, and license into the native KiCad title block. The matching `.kicad_pro`
+contains project text variables such as `PANEL_NAME`, `BANK`, `ALGORITHM`, `VARIANT`, `GENERATED_AT`, and
+`REVISION`.
 
 ## 5. `fonts`
 
@@ -271,6 +295,7 @@ Keys:
 | --- | --- | --- |
 | `text` | yes | Display text. May be empty when no visible text is desired. |
 | `placement` | no | `above`, `below`, `left`, `right`, or `custom`; default `below`. |
+| `size_mm` | no | Per-label font-size override; defaults to `style.label_size_mm`. |
 | `offset_mm` | no | Explicit distance from the element center for non-custom placement. |
 | `x_mm` | custom only | Explicit X for `placement: custom`. |
 | `y_mm` | custom only | Explicit Y for `placement: custom`. |
@@ -290,6 +315,7 @@ corresponding style gap.
   label:
     text: Out
     placement: below
+    size_mm: "3.0000"
   background:
     enabled: true
     width_mm: "9.3000"

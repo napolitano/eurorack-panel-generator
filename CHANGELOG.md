@@ -26,6 +26,7 @@ first public release is currently targeted at `0.1.0`.
 - Timestamped Gerber/drill ZIP packaging with full-tree collision preflight.
 - Doxygen source reference and public-docstring CI contract.
 - JSON Schemas for panel, algorithm-matrix, and variant YAML inputs.
+- Native KiCad drawing-sheet title blocks and per-target project text variables.
 
 ### Changed
 
@@ -43,6 +44,12 @@ first public release is currently targeted at `0.1.0`.
   a filled block.
 - Font discovery no longer assumes `fontconfig`; installed Windows/macOS/Linux TTF/OTF fonts can be
   resolved directly, and `validate` now checks the exact render font before a build.
+- Inverse glyph construction now unions overlapping TrueType contours instead of XORing them, fixing
+  malformed negative lettering; labels can also override the global label size when required.
+- CI invokes the KiCad export helper through Bash, avoiding executable-bit failures in containers.
+- Wiki synchronization distinguishes Wiki initialization from credentials and can try `GITHUB_TOKEN`
+  before requiring the dedicated `WIKI_PUSH_TOKEN`.
+- Ruff-reported import, UTC, unused-symbol, and strict-zip issues are corrected.
 
 <p align="center">
   From Munich with 🖤

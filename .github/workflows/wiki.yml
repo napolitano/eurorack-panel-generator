@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: wiki-sync
@@ -27,24 +27,29 @@ jobs:
           persist-credentials: false
       - name: Build managed wiki pages
         run: python scripts/build_wiki.py --output .wiki-build
-      - name: Verify wiki credential
-        env:
-          WIKI_PUSH_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN }}
-        run: |
-          if [[ -z "$WIKI_PUSH_TOKEN" ]]; then
-            echo '::error::WIKI_PUSH_TOKEN is not configured. See docs/development.md#documentation-and-wiki.'
-            exit 2
-          fi
       - name: Sync GitHub Wiki
         env:
           WIKI_PUSH_TOKEN: ${{ secrets.WIKI_PUSH_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -Eeuo pipefail
           WIKI_URL="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
-          AUTH="$(printf 'x-access-token:%s' "$WIKI_PUSH_TOKEN" | base64 -w0)"
 
+          TOKEN="$WIKI_PUSH_TOKEN"
+          TOKEN_SOURCE="WIKI_PUSH_TOKEN"
+          if [[ -z "$TOKEN" ]]; then
+            TOKEN="$GITHUB_TOKEN"
+            TOKEN_SOURCE="GITHUB_TOKEN"
+            echo '::notice::WIKI_PUSH_TOKEN is not configured; trying the workflow GITHUB_TOKEN first.'
+          fi
+
+          AUTH="$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           if ! git -c "http.extraHeader=AUTHORIZATION: basic $AUTH" clone --quiet "$WIKI_URL" .wiki-repo; then
-            echo '::error::The GitHub Wiki repository is not cloneable. Enable Wiki and create its first page once in the GitHub UI, then verify WIKI_PUSH_TOKEN can access the .wiki.git remote.'
+            if [[ "$TOKEN_SOURCE" = "GITHUB_TOKEN" ]]; then
+              echo '::error::The initialized Wiki could not be cloned with GITHUB_TOKEN. Add a repository Actions secret named WIKI_PUSH_TOKEN containing a repository-scoped token with Contents read/write access, then re-run this workflow.'
+            else
+              echo '::error::The initialized Wiki could not be cloned with WIKI_PUSH_TOKEN. Verify that the token is valid, has write access to this repository, and has not expired.'
+            fi
             exit 2
           fi
 

@@ -1,13 +1,17 @@
 from __future__ import annotations
+
 import json
 import re
+import subprocess
+from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
-import subprocess
-import yaml
+
 import pytest
+import yaml
 
 from eurorack_panelgen.cli import build
+from eurorack_panelgen.generation import make_generation_metadata
 from eurorack_panelgen.kicad import render_board, render_project
 from eurorack_panelgen.model import load_panel, load_yaml
 
@@ -85,9 +89,14 @@ def test_rendered_board_reproduces_yaml_mechanics(tmp_path):
     assert rect == (origin_x, origin_y, origin_x + D("20"), origin_y + D("128.5"))
     assert "(grid_origin 20 20)" in board_text
     assert '(paper "A4")' in board_text
+    assert '(title "Drift — Perlin [pcb-standard]")' in board_text
+    assert '(rev "Unreleased")' in board_text
+    assert '(company "Axel Napolitano")' in board_text
+    assert '(comment 1 "Bank: classic")' in board_text
+    assert '(comment 2 "Variant: pcb-standard")' in board_text
     assert len(circles) == len(panel.elements) == 9
     actual = []
-    for cx, cy, ex, ey in circles:
+    for cx, cy, ex, _ey in circles:
         actual.append((cx - origin_x, cy - origin_y, (ex - cx) * 2))
     expected = [(e.x_mm, e.y_mm, e.diameter_mm) for e in panel.elements]
     assert actual == expected
@@ -152,12 +161,15 @@ def test_standard_label_placement_uses_visible_hardware_keepout():
     assert label_position(panel, panel.by_id("speed")) == (D("10.0000"), D("32.1200"))
     assert label_position(panel, panel.by_id("texture")) == (D("10.0000"), D("54.9800"))
     assert label_position(panel, panel.by_id("output")) == (D("15.0800"), D("112.4400"))
+    assert panel.by_id("output").raw["label"]["size_mm"] == "3.0000"
 
 
 def test_cut_svg_is_geometry_only_and_metal_dxf_uses_cartesian_y(tmp_path):
     import xml.etree.ElementTree as ET
+
     import ezdxf
-    from eurorack_panelgen.vector import draw_svg, draw_dxf
+
+    from eurorack_panelgen.vector import draw_dxf, draw_svg
 
     panel = load_panel(EXAMPLE / "panel.yaml")
     cut = tmp_path / "cut.svg"
@@ -249,8 +261,6 @@ def test_kicad_sheet_origin_and_grid_origin_are_configurable(tmp_path):
 
 
 def test_kicad_explicit_sheet_rejects_panel_that_does_not_fit(tmp_path):
-    import pytest
-
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     data["panel"]["hp"] = 84
     data["panel"]["width_mm"] = "426.0000"
@@ -264,7 +274,6 @@ def test_kicad_explicit_sheet_rejects_panel_that_does_not_fit(tmp_path):
 
 
 def test_unprofiled_hp_requires_explicit_width(tmp_path):
-    import pytest
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     data["panel"]["hp"] = 25
     target = tmp_path / "panel.yaml"
@@ -295,7 +304,6 @@ def test_user_selected_output_dir_preserves_unmanaged_files(tmp_path):
     assert (output / "classic/perlin/overlay/print-1to1.svg").exists()
 
     # Reusing the same filenames without --force is rejected before anything is overwritten.
-    import pytest
     with pytest.raises(FileExistsError, match="output file already exists"):
         build(EXAMPLE / "panel.yaml", algorithms, variants, output)
 
@@ -336,12 +344,19 @@ def test_cli_works_from_host_repository_with_submodule_style_paths(tmp_path, mon
 
 
 def test_kicad_project_is_generated_from_scratch(tmp_path):
+    panel = _panel_with_test_font(tmp_path)
+    variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
     project = tmp_path / "fresh.kicad_pro"
-    render_project(project)
+    metadata = make_generation_metadata(EXAMPLE / "panel.yaml")
+    render_project(panel, "classic", "Perlin", variant, project, metadata)
     data = json.loads(project.read_text())
     assert data["meta"] == {"filename": "fresh.kicad_pro", "version": 1}
     assert data["board"]["design_settings"]["defaults"] == {}
-    assert data["text_variables"] == {}
+    assert data["text_variables"]["PANEL_NAME"] == "Drift"
+    assert data["text_variables"]["BANK"] == "classic"
+    assert data["text_variables"]["ALGORITHM"] == "Perlin"
+    assert data["text_variables"]["VARIANT"] == "pcb-standard"
+    assert data["text_variables"]["REVISION"] == "Unreleased"
     assert "reference" not in project.read_text().lower()
 
 
@@ -363,6 +378,7 @@ def test_full_pcb_build_writes_fresh_project_without_reference_input(tmp_path):
 
 def test_drift_identity_uses_original_title_zone_bottom_algorithm_and_ubuntu(tmp_path):
     import xml.etree.ElementTree as ET
+
     from eurorack_panelgen.fonts import font_spec
     from eurorack_panelgen.vector import draw_svg
 
@@ -396,6 +412,7 @@ def test_drift_identity_uses_original_title_zone_bottom_algorithm_and_ubuntu(tmp
 
 def test_output_background_is_true_negative_geometry(tmp_path):
     from shapely.geometry import Point
+
     from eurorack_panelgen.negative import output_background_geometry
 
     panel = _panel_with_test_font(tmp_path)
@@ -539,8 +556,6 @@ def test_label_position_supports_all_automatic_directions_and_custom(tmp_path):
 
 
 def test_panel_validation_rejects_bad_jack_semantics(tmp_path):
-    import pytest
-
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     output = next(item for item in data["elements"] if item["id"] == "output")
     output["direction"] = "sideways"
@@ -556,8 +571,6 @@ def test_panel_validation_rejects_bad_jack_semantics(tmp_path):
 
 
 def test_panel_validation_rejects_boundary_and_overlap_errors(tmp_path):
-    import pytest
-
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     speed = next(item for item in data["elements"] if item["id"] == "speed")
     speed["x_mm"] = "1.0000"
@@ -577,8 +590,6 @@ def test_panel_validation_rejects_boundary_and_overlap_errors(tmp_path):
 
 
 def test_variant_loader_rejects_missing_duplicate_and_escape_paths(tmp_path):
-    import pytest
-
     from eurorack_panelgen.cli import _load_variants, _variant_output_dir
 
     variants = tmp_path / "variants"
@@ -596,7 +607,6 @@ def test_variant_loader_rejects_missing_duplicate_and_escape_paths(tmp_path):
 
 
 def test_cli_validate_and_version(tmp_path, capsys):
-    import pytest
 
     from eurorack_panelgen.cli import main
 
@@ -612,7 +622,6 @@ def test_cli_validate_and_version(tmp_path, capsys):
 
 
 def test_font_file_override_and_missing_file(tmp_path):
-    import pytest
 
     from eurorack_panelgen.fonts import resolve_font_file
 
@@ -702,8 +711,6 @@ def test_connection_routes_support_bezier_rounded_wurly_and_line_styles(tmp_path
 
 
 def test_connection_validation_rejects_unknown_control_and_bad_style(tmp_path):
-    import pytest
-
     data = yaml.safe_load((EXAMPLE / "panel.yaml").read_text())
     speed_cv = next(item for item in data["elements"] if item["id"] == "speed_cv")
     speed_cv["connection"]["control"] = "missing-control"
@@ -720,13 +727,12 @@ def test_connection_validation_rejects_unknown_control_and_bad_style(tmp_path):
 
 
 def test_generated_board_contains_top_aligned_provenance_on_user_comments(tmp_path):
-    from datetime import datetime, timezone
     from eurorack_panelgen.generation import GenerationMetadata
 
     panel = _panel_with_test_font(tmp_path)
     variant = load_yaml(EXAMPLE / "variants/pcb-standard.yaml")
     metadata = GenerationMetadata(
-        generated_at=datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc),
+        generated_at=datetime(2026, 8, 21, 1, 17, tzinfo=UTC),
         panel_source="frontpanel/panel.yaml",
     )
     board = tmp_path / "provenance.kicad_pcb"
@@ -773,9 +779,8 @@ def test_source_date_epoch_makes_generation_timestamp_reproducible(monkeypatch):
 
 
 def test_gerber_export_is_timestamped_zipped_and_refuses_same_name_without_force(tmp_path, monkeypatch):
-    import pytest
-    from datetime import datetime, timezone
     import zipfile
+
     import eurorack_panelgen.manufacturing as manufacturing
 
     board = tmp_path / "panel.kicad_pcb"
@@ -797,7 +802,7 @@ def test_gerber_export_is_timestamped_zipped_and_refuses_same_name_without_force
             (export_dir / f"{source_board.stem}.drl").write_text("M48\n")
 
     monkeypatch.setattr(manufacturing, "_run", fake_run)
-    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=UTC)
     archive = manufacturing.export_board_gerbers(board, timestamp=timestamp)
 
     assert archive.name == "panel-gerbers-20260821T011700Z.zip"
@@ -815,8 +820,6 @@ def test_gerber_export_is_timestamped_zipped_and_refuses_same_name_without_force
 
 
 def test_variant_loader_rejects_unknown_keys_and_outputs(tmp_path):
-    import pytest
-
     from eurorack_panelgen.cli import _load_variants
 
     variants = tmp_path / "variants"
@@ -835,8 +838,6 @@ def test_variant_loader_rejects_unknown_keys_and_outputs(tmp_path):
 
 
 def test_gerber_tree_preflights_all_archive_collisions(tmp_path, monkeypatch):
-    import pytest
-    from datetime import datetime, timezone
     import eurorack_panelgen.manufacturing as manufacturing
 
     first = tmp_path / "a" / "first.kicad_pcb"
@@ -845,7 +846,7 @@ def test_gerber_tree_preflights_all_archive_collisions(tmp_path, monkeypatch):
     second.parent.mkdir()
     first.write_text("(kicad_pcb)\n")
     second.write_text("(kicad_pcb)\n")
-    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=timezone.utc)
+    timestamp = datetime(2026, 8, 21, 1, 17, tzinfo=UTC)
     collision = second.parent / "second-gerbers-20260821T011700Z.zip"
     collision.write_bytes(b"existing")
 
@@ -910,3 +911,17 @@ def test_configured_font_file_rejects_wrong_face(tmp_path):
     panel = load_panel(target)
     with pytest.raises(RuntimeError, match="does not match"):
         resolve_font_file(panel)
+
+
+def test_negative_glyph_fill_unions_overlapping_contours_and_preserves_counters():
+    from shapely.geometry import box
+
+    from eurorack_panelgen.negative import _filled_contour_geometry
+
+    overlapping = _filled_contour_geometry([box(0, 0, 2, 2), box(1, 0, 3, 2)])
+    assert overlapping.area == pytest.approx(6.0)
+    assert overlapping.covers(box(1, 0, 2, 2))
+
+    with_counter = _filled_contour_geometry([box(0, 0, 4, 4), box(1, 1, 3, 3)])
+    assert with_counter.area == pytest.approx(12.0)
+    assert not with_counter.covers(box(1.25, 1.25, 2.75, 2.75))

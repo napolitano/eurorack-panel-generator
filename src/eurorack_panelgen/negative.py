@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from collections.abc import Iterable
 
 from fontTools.pens.basePen import BasePen
 from fontTools.ttLib import TTFont
@@ -10,7 +10,7 @@ from shapely.geometry import GeometryCollection, Point, Polygon, box
 from shapely.ops import triangulate, unary_union
 
 from .fonts import resolve_font_file
-from .model import Panel, label_position, to_decimal
+from .model import Panel, label_position, label_text_size, to_decimal
 
 
 class _FlattenPen(BasePen):
@@ -133,7 +133,7 @@ def _glyph_geometry(
     glyph_set = font.getGlyphSet()
     flatten_pen = _FlattenPen(glyph_set)
     glyph_set[glyph_name].draw(flatten_pen)
-    result = GeometryCollection()
+    contour_polygons: list[Polygon] = []
     for contour in flatten_pen.contours:
         if len(contour) < 4:
             continue
@@ -146,8 +146,44 @@ def _glyph_geometry(
             polygon = polygon.buffer(0)
         if polygon.is_empty:
             continue
-        result = result.symmetric_difference(polygon)
-    return result
+        if polygon.geom_type == "Polygon":
+            contour_polygons.append(polygon)
+        elif polygon.geom_type == "MultiPolygon":
+            contour_polygons.extend(item for item in polygon.geoms if not item.is_empty)
+
+    return _filled_contour_geometry(contour_polygons)
+
+
+def _filled_contour_geometry(contour_polygons: Iterable[Polygon]):
+    """Fill font contours without XOR artifacts while preserving nested counters."""
+
+    polygons = [polygon for polygon in contour_polygons if not polygon.is_empty]
+    if not polygons:
+        return GeometryCollection()
+
+    # TrueType outlines use a non-zero winding fill. XORing every contour corrupts
+    # glyphs whose black contours overlap. Classify contours by nesting depth
+    # instead: top-level and island contours are additive, while contours nested
+    # one level deeper are counters/holes. Overlapping contours at the same depth
+    # are unioned rather than punched out of each other.
+    additive: list[Polygon] = []
+    subtractive: list[Polygon] = []
+    for index, polygon in enumerate(polygons):
+        probe = polygon.representative_point()
+        nesting_depth = sum(
+            1
+            for other_index, other in enumerate(polygons)
+            if other_index != index and other.contains(probe) and other.area > polygon.area
+        )
+        if nesting_depth % 2 == 0:
+            additive.append(polygon)
+        else:
+            subtractive.append(polygon)
+
+    filled = unary_union(additive)
+    if subtractive:
+        filled = filled.difference(unary_union(subtractive))
+    return filled.buffer(0)
 
 
 def text_outline(panel: Panel, text: str, center_x, baseline_y, size_mm):
@@ -174,7 +210,7 @@ def text_outline(panel: Panel, text: str, center_x, baseline_y, size_mm):
         cursor_x = float(to_decimal(center_x)) - total_width / 2
         baseline = float(to_decimal(baseline_y))
         glyph_geometries = []
-        for glyph_name, advance in zip(glyph_names, advances):
+        for glyph_name, advance in zip(glyph_names, advances, strict=True):
             geometry = _glyph_geometry(font, glyph_name, cursor_x, baseline, scale)
             if not geometry.is_empty:
                 glyph_geometries.append(geometry)
@@ -215,7 +251,7 @@ def output_background_geometry(panel: Panel, element):
         str(label["text"]),
         label_x,
         label_y,
-        panel.style["label_size_mm"],
+        label_text_size(panel, element),
     )
     return result.difference(glyphs), glyphs
 

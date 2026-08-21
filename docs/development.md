@@ -97,7 +97,11 @@ python scripts/build_wiki.py --output .wiki-build
 ```
 
 Direct Wiki edits are intentionally overwritten. The Wiki Git repository must be initialized once in
-the GitHub UI and `WIKI_PUSH_TOKEN` must be configured for the sync workflow.
+the GitHub UI by creating the first page. The workflow first tries the repository `GITHUB_TOKEN`; if
+GitHub does not grant that token access to the separate `.wiki.git` repository, create a repository
+Actions secret named `WIKI_PUSH_TOKEN`. Use a repository-scoped token owned by a user with write access
+to this repository and grant repository **Contents: Read and write**. The secret is used only for the
+Wiki Git clone/push and is never embedded in a remote URL.
 
 ## Pull requests
 

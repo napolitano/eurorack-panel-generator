@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .generation import generation_time_from_environment
@@ -18,7 +18,7 @@ def _filename_timestamp(moment: datetime | None = None) -> str:
     """Return the UTC timestamp format used in Gerber package and member names."""
 
     timestamp = moment or generation_time_from_environment()
-    return timestamp.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return timestamp.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
 def _run(command: list[str]) -> None:

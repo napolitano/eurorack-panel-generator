@@ -100,10 +100,18 @@ Check the jack's `connection` block:
 
 The line starts at the control center and ends at the jack center by definition.
 
-## Wiki workflow says `Repository not found`
+## Wiki workflow cannot clone or push the Wiki
 
-GitHub's Wiki Git repository does not exist until Wiki is enabled and the first page has been created
-once in the GitHub UI. Initialize it, configure `WIKI_PUSH_TOKEN`, then rerun the workflow.
+There are two separate prerequisites:
+
+1. Enable Wiki and create the first page once in the GitHub UI. This initializes `<repository>.wiki.git`.
+2. Provide write credentials for that Git repository. The workflow tries `GITHUB_TOKEN` first. If that
+   token cannot access the Wiki remote, add an Actions repository secret named `WIKI_PUSH_TOKEN` with a
+   repository-scoped token that has **Contents: Read and write** access.
+
+If the log says `WIKI_PUSH_TOKEN is not configured`, the problem is authentication configuration, not
+Wiki initialization. If a configured token still receives `Repository not found`, verify repository
+selection, write permission, expiry, and the account's actual write access to the repository.
 
 ## Doxygen fails CI
 

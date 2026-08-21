@@ -11,7 +11,7 @@ from reportlab.pdfgen import canvas
 
 from .connections import reportlab_dash_pattern, resolve_connections, svg_dash_array
 from .fonts import font_spec, reportlab_font
-from .model import Panel, label_position, to_decimal
+from .model import Panel, label_position, label_text_size, to_decimal
 
 
 def _algorithm_font_size(algorithm: str, requested_size_mm: float = 3.0) -> float:
@@ -205,7 +205,7 @@ def draw_svg(
                     str(label["text"]),
                     insert=(float(label_x), float(label_y)),
                     text_anchor="middle",
-                    font_size=float(to_decimal(panel.style["label_size_mm"])),
+                    font_size=float(label_text_size(panel, element)),
                     fill="white" if inverse_output else "black",
                     font_family=font.family,
                     font_weight=font.weight,
@@ -331,7 +331,6 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
     pdf.setFont(pdf_font, algorithm_size_mm * mm)
     pdf.drawCentredString(algorithm_x * mm, algorithm_y * mm, algorithm)
 
-    label_size_points = float(to_decimal(panel.style["label_size_mm"])) * mm
     for element in panel.elements:
         label = element.raw.get("label")
         if not label or not label.get("text"):
@@ -342,7 +341,7 @@ def draw_pdf(panel: Panel, bank: str, algorithm: str, path: Path) -> None:
             and element.raw.get("background", {}).get("enabled")
         )
         pdf.setFillColorRGB(1, 1, 1) if inverse_output else pdf.setFillColorRGB(0, 0, 0)
-        pdf.setFont(pdf_font, label_size_points)
+        pdf.setFont(pdf_font, float(label_text_size(panel, element)) * mm)
         pdf.drawCentredString(float(label_x) * mm, float(label_y) * mm, str(label["text"]))
 
     pdf.setFillColorRGB(1, 1, 1)

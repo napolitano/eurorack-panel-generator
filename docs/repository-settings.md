@@ -77,14 +77,16 @@ CodeQL is provided by `.github/workflows/codeql.yml`.
 ## Actions
 
 Use repository Actions permissions that allow read by default. The normal CI workflow needs only
-`contents: read`. CodeQL needs `security-events: write`. Wiki sync uses a dedicated `WIKI_PUSH_TOKEN`
-secret and intentionally does not widen `GITHUB_TOKEN` permissions.
+`contents: read`. CodeQL needs `security-events: write`. The Wiki workflow has `contents: write` because
+it can try the short-lived `GITHUB_TOKEN`; a dedicated `WIKI_PUSH_TOKEN` is used when GitHub does not
+expose the separate Wiki Git repository to that token.
 
 ## Wiki
 
-Enable Wiki and create one initial page manually. Then add the `WIKI_PUSH_TOKEN` repository secret as
-described in `docs/development.md`. The sync workflow will replace managed pages with content generated
-from `docs/`.
+Enable Wiki and create one initial page manually. Run the Wiki workflow once. If the short-lived
+`GITHUB_TOKEN` cannot clone the separate `.wiki.git` remote, add the `WIKI_PUSH_TOKEN` repository
+secret as described in `docs/development.md` and rerun it. The sync workflow replaces managed pages
+with content generated from `docs/`.
 
 ## Releases
 

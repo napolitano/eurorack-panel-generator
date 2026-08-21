@@ -6,6 +6,11 @@ panel:
   hp: 4
   height_mm: '128.5000'
   thickness_mm: '1.6000'
+metadata:
+  company: Axel Napolitano
+  revision: Unreleased
+  comments:
+  - Free Modular Drift algorithm-specific front panel
 kicad:
   paper: auto
   panel_origin:
@@ -127,6 +132,7 @@ elements:
   label:
     text: Out
     placement: below
+    size_mm: '3.0000'
   background:
     enabled: true
     width_mm: '9.3000'
