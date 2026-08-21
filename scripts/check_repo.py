@@ -55,11 +55,11 @@ def validate_yaml_against_schema(yaml_path: Path, schema_path: Path) -> None:
 
 
 def check_yaml_examples() -> None:
-    """Validate every checked-in Drift YAML input against its machine-readable schema."""
+    """Validate representative static and matrix YAML fixtures against their schemas."""
 
-    validate_yaml_against_schema(
-        ROOT / "examples/drift/panel.yaml", ROOT / "schema/eurorack-panel-v1.schema.json"
-    )
+    panel_schema = ROOT / "schema/eurorack-panel-v1.schema.json"
+    validate_yaml_against_schema(ROOT / "examples/quantizer/panel.yaml", panel_schema)
+    validate_yaml_against_schema(ROOT / "examples/drift/panel.yaml", panel_schema)
     validate_yaml_against_schema(
         ROOT / "examples/drift/algorithms.yaml",
         ROOT / "schema/eurorack-panel-algorithms-v1.schema.json",

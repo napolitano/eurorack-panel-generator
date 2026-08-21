@@ -68,7 +68,7 @@ panelgen build \
   --output-dir ./build/frontpanels
 ```
 
-It uses the built-in KiCad Standard PCB variant. Add `--algorithms` only when the panel has algorithm-specific identities, and add `--variants` only when the project needs explicit alternate output policies:
+It uses the built-in KiCad Standard PCB variant. Add `--algorithms` only when the panel has matrix-driven identity labels, and add `--variants` only when the project needs explicit alternate output policies:
 
 ```bash
 panelgen build \
@@ -143,9 +143,9 @@ jobs:
           panelgen validate --panel frontpanel/panel.yaml
           panelgen build \
             --panel frontpanel/panel.yaml \
-            --algorithms frontpanel/algorithms.yaml \
-            --variants frontpanel/variants \
             --output-dir build/frontpanels
+
+          # Add --algorithms and/or --variants only if this module uses them.
 
       - uses: actions/upload-artifact@v7
         with:
@@ -164,7 +164,7 @@ Keep the following in the host repository:
 - labels and fonts,
 - control-to-jack connections,
 - generated-file licensing metadata,
-- algorithm lists,
+- optional build-matrix lists,
 - manufacturing variants.
 
 Do not patch the generator merely to customize one module. A project-specific requirement should first be expressed in YAML; generator code should change only when the capability is reusable across Eurorack projects.

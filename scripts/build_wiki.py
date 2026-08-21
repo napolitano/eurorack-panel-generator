@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGES = {
     "index.md": "Home.md",
     "getting-started.md": "Getting-Started.md",
+    "examples.md": "Examples-and-Usage-Patterns.md",
     "cli-reference.md": "CLI-Reference.md",
     "concepts.md": "Core-Concepts.md",
     "yaml-reference.md": "YAML-Reference.md",

@@ -7,169 +7,174 @@
 [![KiCad 10.x](https://img.shields.io/badge/KiCad-10.x-314CB0?logo=kicad&logoColor=white)](docs/manufacturing.md)
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-blue)](LICENSE.md)
 
-**Eurorack Panel Generator** (`eurorack-panelgen`) turns declarative YAML into reproducible Eurorack
-front-panel CAD and manufacturing assets. Mechanical geometry, typography, control relationships and
-manufacturing semantics remain reviewable source instead of diverging across hand-edited PCB, print
-and metal-panel files.
+**Eurorack Panel Generator** (`eurorack-panelgen`) is a general-purpose, declarative front-panel generator for Eurorack modules. A panel is described in YAML; panelgen turns that description into reproducible KiCad projects and, when requested, PCB-manufacturing, print-overlay, and metal-fabrication assets.
 
-> **Status: unreleased / pre-alpha.** There is no stable release yet. The CLI, YAML schemas and
-> generated geometry may change before `0.1.0`. Always review generated manufacturing data before
-> ordering hardware.
+Panelgen is **not tied to a specific module, firmware, algorithm family, or panel design**. The smallest valid project is one `panel.yaml`. Optional inputs add build-matrix identities, manufacturing variants, fonts, and reusable vector artwork only when a project needs them.
 
-## Why this exists
+> **Status: unreleased / pre-alpha.** There is no stable release yet. The CLI, YAML schemas, and generated geometry may change before `0.1.0`. Always review generated manufacturing data before ordering hardware.
 
-A front panel is normally represented several times: KiCad board, ENIG artwork, print overlay, metal
-machining drawing and manufacturing ZIP. Editing those independently makes dimensional drift almost
-inevitable. Panelgen keeps one project model and derives every artifact from it.
+## The model
 
 ```text
-panel.yaml [+ algorithms.yaml] [+ variants/*.yaml]
-                     │
-                     ▼
-              eurorack-panelgen
-        ┌────────────┼─────────────┐
-        ▼            ▼             ▼
-   KiCad project   overlay      metal files
+panel.yaml                         required
+├── mechanics
+├── labels / typography
+├── controls and jacks
+├── semantic connections
+├── artwork / SVG assets
+└── generated-file metadata
+
+algorithms.yaml                    optional build matrix
+variants/*.yaml                    optional output policies
+assets/*.svg                       optional reusable artwork
         │
         ▼
-  KiCad DRC/export
+ eurorack-panelgen
         │
-        ▼
- timestamped Gerber ZIP
+        ├── KiCad .kicad_pro + .kicad_pcb
+        ├── 1:1 SVG/PDF overlays
+        ├── DXF + vector artwork for metal panels
+        └── KiCad DRC → timestamped Gerber/drill ZIPs
 ```
 
-No original/template `.kicad_pcb` or `.kicad_pro` is required.
+No template `.kicad_pcb` or `.kicad_pro` is required.
 
-## Current capabilities
+## What it can describe
+
+- exact 3U Eurorack panel geometry in millimeters from the upper-left physical corner;
+- circular mechanical openings by center coordinate and diameter;
+- potentiometers, encoders, jacks, LEDs, buttons, switches, mounting holes, and generic holes;
+- per-element labels with exact font selection and size overrides;
+- input/output semantics and true inverse output-jack backing;
+- semantic jack-to-control relationships with Bézier, rounded-orthogonal, or `wurly` paths;
+- solid, dashed, and dotted connection strokes;
+- native circles and free-standing text as panel artwork;
+- external SVG assets for logos, pictograms, symbols, and other reusable vector graphics;
+- semantic `primary` / `accent` artwork mapped by output variants;
+- generated KiCad sheet metadata, project variables, grid origin, and provenance comments;
+- separate generated-design licensing metadata and optional MOQ additional permission.
+
+## What it can generate
 
 - fresh, directly openable KiCad `.kicad_pro` + `.kicad_pcb` projects;
-- 3U Eurorack panel geometry in millimeters from the upper-left panel corner;
-- exact circular openings by center + diameter;
-- standard PCB and ENIG artwork variants;
+- built-in **KiCad Standard** PCB output without any variant file;
+- custom standard-PCB and ENIG PCB variants;
 - 1:1 PDF/SVG print overlays and cut SVGs;
 - DXF machining plus separate vector artwork for metal fabrication;
-- exact registered fonts with no silent PDF/glyph substitution and cross-platform system-font discovery;
-- true inverse output-jack backing with subtracted glyph geometry;
-- semantic input/output jack → control relationships;
-- Bézier, rounded-orthogonal and `wurly` connection paths;
-- solid, dashed and dotted connection strokes with configurable width;
-- `Cmts.User` generation/license provenance outside the panel;
-- separate CC BY-NC 4.0 policy for generated KiCad files with optional narrow MOQ additional
-  permission;
 - timestamped, ready-to-transfer Gerber/drill ZIP packages generated by KiCad;
-- safe no-overwrite behavior unless `--force` is explicit;
-- deterministic timestamps through `SOURCE_DATE_EPOCH`;
-- Git-submodule integration for existing Eurorack repositories;
-- Doxygen source reference, JSON Schemas, tests, coverage, CodeQL and manufacturing integration CI.
+- deterministic output timestamps through `SOURCE_DATE_EPOCH`;
+- safe no-overwrite behavior unless `--force` is explicit.
 
-## Quick start from source
+## Minimal static panel
 
-Install runtime dependencies:
-
-```bash
-python -m pip install PyYAML reportlab ezdxf svgwrite fonttools shapely
-```
-
-Validate a panel:
+Only `panel.yaml` is mandatory:
 
 ```bash
 python panelgen.py validate --panel frontpanel/panel.yaml
-```
 
-For a static panel with no algorithm matrix and no custom manufacturing variants, the minimal build is:
-
-```bash
 python panelgen.py build \
   --panel frontpanel/panel.yaml \
   --output-dir build/frontpanel
 ```
 
-This uses the built-in **KiCad Standard** PCB variant. No `algorithms.yaml` or `variants/` directory is required.
+With no `--variants`, panelgen uses the built-in **KiCad Standard** PCB variant. With no `--algorithms`, exactly one static panel is generated.
 
-Generate all Drift algorithm/variant combinations:
+The checked-in [Quantizer example](examples/quantizer/) demonstrates this simplest model, including external SVG pictograms and native ring artwork.
 
-```bash
-python panelgen.py build \
-  --panel examples/drift/panel.yaml \
-  --algorithms examples/drift/algorithms.yaml \
-  --variants examples/drift/variants \
-  --output-dir build/drift-frontpanels
-```
+## Optional build matrices and manufacturing variants
 
-A second identical build intentionally fails because the target files already exist. Rebuild only
-when intended:
+Projects that intentionally produce multiple labeled editions can add `--algorithms`. Projects that need more than the built-in KiCad Standard output can add `--variants`.
 
 ```bash
 python panelgen.py build \
   --panel examples/drift/panel.yaml \
   --algorithms examples/drift/algorithms.yaml \
   --variants examples/drift/variants \
-  --output-dir build/drift-frontpanels \
-  --force
+  --output-dir build/matrix-example
 ```
 
-With KiCad 10.x available, produce zipped manufacturing packages:
+The checked-in Drift fixture exists because it exercises the optional matrix and variant machinery at scale. It is an advanced regression/example project, **not the product model of panelgen**.
+
+See [Examples](docs/examples.md) for the distinction between static and matrix-driven projects.
+
+## Manufacturing export
+
+After reviewing generated KiCad projects:
 
 ```bash
-python panelgen.py export-gerbers --root build/drift-frontpanels
+python panelgen.py export-gerbers --root build/frontpanel
 ```
+
+For every generated board, panelgen asks KiCad to run DRC and then packages the Gerber and Excellon output into a timestamped ZIP. Gerber syntax is never implemented independently by panelgen.
 
 ## Semantic jack connections
 
-Instead of manually drawing a decorative line, assign a jack to a control:
+Instead of drawing a decorative line independently in each renderer, assign a jack to a control:
 
 ```yaml
-- id: speed_cv
+- id: cutoff_cv
   type: jack
   direction: input
-  x_mm: "4.9200"
-  y_mm: "89.2000"
+  x_mm: "12.7000"
+  y_mm: "95.0000"
   diameter_mm: "6.3000"
   connection:
-    control: speed
-    path: bezier       # bezier | rounded | wurly
-    style: solid       # solid | dashed | dotted
-    width_mm: "0.6000"
+    control: cutoff
+    path: rounded      # bezier | rounded | wurly
+    style: dashed      # solid | dashed | dotted
+    width_mm: "0.5000"
     semantic: accent   # primary | accent
 ```
 
-The manufacturing variant decides whether that semantic accent becomes silkscreen, exposed copper,
-print artwork, or another supported output role.
+The output variant decides whether that semantic relationship becomes silkscreen, exposed copper, print artwork, or another supported role.
 
-## Generated KiCad provenance
+## External vector artwork
 
-Every generated board places a top-aligned comment block on `Cmts.User` beginning 5 mm to the right of
-the panel. It records generator/version, UTC timestamp, source YAML, generated-design license and the
-MOQ permission when enabled. The comment uses KiCad's built-in font and lies outside `Edge.Cuts`.
+Reusable artwork belongs next to the panel definition and is referenced declaratively:
+
+```text
+frontpanel/
+├── panel.yaml
+└── assets/
+    ├── logo.svg
+    └── mode-icon.svg
+```
+
+```yaml
+artwork:
+  - id: mode-icon
+    type: svg
+    semantic: primary
+    file: assets/mode-icon.svg
+    x_mm: "10.0000"
+    y_mm: "18.0000"
+    width_mm: "3.0000"
+    height_mm: "3.0000"
+    anchor: top-left
+```
+
+Relative asset references are kept inside the panel source tree for portable CI and submodule use.
+
+## Generated KiCad projects
+
+Each PCB output is a complete project that can be opened directly. Panelgen fills the native KiCad title block and project variables, places the panel on the sheet, aligns the grid origin to the physical panel origin, and writes a provenance/license comment block on `Cmts.User` outside `Edge.Cuts`.
 
 ## Safe output behavior
 
-`--output-dir` is mandatory. Without `--force`, panelgen preflights its deterministic output list and
-aborts if any target file exists. With `--force`, it removes only paths recorded in
-`.eurorack-panelgen-managed.json`; it never recursively owns the caller's entire output directory.
-
-Gerber export follows the same principle. All timestamped ZIP destinations are preflighted before a
-tree export starts.
+`--output-dir` is mandatory. Without `--force`, panelgen preflights deterministic outputs and aborts if a target already exists. With `--force`, it removes only paths recorded as panelgen-managed; it never claims the caller's complete output directory.
 
 ## Best-practice Git submodule integration
-
-Host repository:
 
 ```text
 my-module/
 ├── frontpanel/
-│   ├── panel.yaml
-│   ├── algorithms.yaml              # optional
-│   └── variants/                    # optional
+│   ├── panel.yaml                  # required
+│   ├── assets/                     # optional
+│   ├── algorithms.yaml             # optional
+│   └── variants/                   # optional
 ├── tools/
-│   └── eurorack-panel-generator/   # pinned submodule
-└── build/frontpanels/              # generated, normally ignored
-```
-
-```bash
-git submodule add https://github.com/napolitano/eurorack-panel-generator.git tools/eurorack-panel-generator
-git submodule update --init --recursive
-python ./tools/eurorack-panel-generator/panelgen.py validate --panel ./frontpanel/panel.yaml
+│   └── eurorack-panel-generator/  # pinned submodule
+└── build/frontpanels/             # generated, normally ignored
 ```
 
 See the complete [Best-Practice Integration Guide](integration/README.md).
@@ -178,14 +183,15 @@ See the complete [Best-Practice Integration Guide](integration/README.md).
 
 Repository Markdown is canonical; the GitHub Wiki is generated from `docs/`.
 
+- [Documentation Home](docs/index.md)
 - [Getting Started](docs/getting-started.md)
+- [Examples and Usage Patterns](docs/examples.md)
 - [CLI Reference](docs/cli-reference.md)
 - [Core Concepts](docs/concepts.md)
 - [Complete YAML Reference](docs/yaml-reference.md)
 - [Variant Definitions](docs/variants.md)
 - [Manufacturing and Gerber Packaging](docs/manufacturing.md)
 - [Best-Practice Submodule Integration](integration/README.md)
-- [Submodule Concepts](docs/submodule-integration.md)
 - [CI Integration](docs/ci-integration.md)
 - [Architecture](docs/architecture.md)
 - [Source Code / Doxygen Reference](docs/source-reference.md)
@@ -196,10 +202,7 @@ Repository Markdown is canonical; the GitHub Wiki is generated from `docs/`.
 
 ## Source quality
 
-The codebase uses descriptive names, type annotations and Python docstrings. Doxygen builds a browsable
-source reference from those docstrings; CI checks source documentation, Python compilation, Ruff,
-JSON/YAML contracts, tests/coverage, package metadata, full Drift generation and KiCad manufacturing
-export.
+The codebase uses descriptive names, unit-bearing mechanical identifiers, type annotations, and Python docstrings. Doxygen builds a browsable source reference; CI checks source documentation, Python compilation, Ruff, JSON/YAML contracts, tests/coverage, package metadata, representative static and matrix panel generation, and KiCad manufacturing export.
 
 ```bash
 make lint
@@ -209,24 +212,13 @@ make docs
 
 ## Licensing
 
-The **generator software** is licensed under the
-[PolyForm Noncommercial License 1.0.0](LICENSE.md). It is intentionally noncommercial and is not an
-OSI-approved open-source license.
+The **generator software** is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md). It is intentionally noncommercial and is not an OSI-approved open-source license.
 
-Generated KiCad panel-design files are licensed separately according to `panel.yaml`. The current
-supported policy is **CC BY-NC 4.0** plus an optional separate MOQ additional permission. This keeps the
-standard Creative Commons license intact while allowing a rights holder to grant the narrow extra
-permission described in the generated notice.
+Generated KiCad panel-design files are licensed separately according to `panel.yaml`. The current supported policy is **CC BY-NC 4.0** plus an optional separate MOQ additional permission.
 
 ## Contributing and security
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Manufacturing-semantic changes need
-corresponding tests and documentation. Security-sensitive reports belong through the process in
-[SECURITY.md](SECURITY.md), not in a public issue.
-
-## Reusable vector artwork
-
-Panel definitions can reference external SVG assets instead of carrying large inline path strings. This is intended for module logos, pictograms, scale symbols, and other reusable vector artwork. Simple circular fills/outlines and free-standing text are native YAML artwork primitives. See [`examples/quantizer/`](examples/quantizer/) and the [YAML Reference](docs/yaml-reference.md#artwork-primitives-and-external-svg-assets).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting changes. Manufacturing-semantic changes need corresponding tests and documentation. Security-sensitive reports belong through the process in [SECURITY.md](SECURITY.md), not in a public issue.
 
 <p align="center">
   From Munich with 🖤

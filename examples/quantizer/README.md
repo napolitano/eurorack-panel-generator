@@ -1,6 +1,6 @@
-# Quantizer static-panel example
+# Quantizer Example — Static Declarative Panel
 
-This example demonstrates a static 10 HP Eurorack panel that requires neither an algorithm registry nor an explicit variant directory. Running Panelgen with only `panel.yaml` uses the built-in `kicad-standard` variant.
+This example demonstrates the ordinary static-panel workflow: a 10 HP Eurorack panel described declaratively without an algorithm registry or explicit variant directory. Running Panelgen with only `panel.yaml` uses the built-in `kicad-standard` variant.
 
 The geometry was converted from the legacy `make_quantizer_faceplate.py` design. Its twelve inline note pictograms were extracted into individual files under `assets/` and are referenced from YAML with `type: svg`. The note-button backgrounds are represented with native `circle` artwork objects so filled and outlined positions remain explicit in the specification.
 

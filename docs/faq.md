@@ -26,6 +26,15 @@ panelgen removes only paths recorded as panelgen-managed.
 A reusable submodule should not guess where a host repository wants artifacts. The explicit directory
 also lets panelgen enforce contained path ownership.
 
+## Do I need an `algorithms.yaml` file?
+
+No. Most static panels do not. Supply `--algorithms` only when one mechanical panel definition intentionally expands into multiple labeled build targets. Without it, panelgen produces a normal static panel.
+
+## Do I need a `variants/` directory?
+
+No. Without `--variants`, panelgen uses the built-in **KiCad Standard** PCB policy. Define explicit variants only when you need additional or different outputs such as ENIG artwork, overlays, or metal-fabrication files.
+
+
 ## Why does the tool fail when a font is unavailable?
 
 Typography affects text dimensions and negative glyph geometry. Silent substitution can alter

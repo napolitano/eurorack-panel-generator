@@ -13,7 +13,7 @@ python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 ```
 
-Install the font used by any fixture you render. The Drift CI fixture uses Ubuntu Medium.
+Install the fonts used by the fixtures you render. The checked-in Quantizer and Drift fixtures currently use Ubuntu Medium.
 
 ## Local quality gates
 
@@ -38,24 +38,31 @@ python scripts/postprocess_doxygen.py build/doxygen/html
 The repository contract requires public-source docstrings and mandatory documentation footers, so these
 are not optional cleanup steps before merge.
 
-## Full Drift build
+## Representative integration builds
+
+CI deliberately covers both ends of the supported project model.
+
+Static panel with no matrix and no explicit variants:
+
+```bash
+panelgen build \
+  --panel examples/quantizer/panel.yaml \
+  --output-dir build/quantizer
+```
+
+Advanced matrix plus explicit variants:
 
 ```bash
 panelgen build \
   --panel examples/drift/panel.yaml \
   --algorithms examples/drift/algorithms.yaml \
   --variants examples/drift/variants \
-  --output-dir build/drift-frontpanels
+  --output-dir build/matrix-example
 ```
 
-Re-run intentionally with `--force`; a second non-force run should fail by design.
+The first fixture proves that `panel.yaml` is sufficient. The second stresses optional matrix/variant expansion. Re-running either build without `--force` should fail by design.
 
-With KiCad 10.x:
-
-```bash
-./scripts/export_kicad.sh build/drift-frontpanels
-python scripts/check_build.py build/drift-frontpanels --require-gerbers
-```
+With KiCad 10.x, run manufacturing qualification on the generated trees. The Drift-specific `check_build.py` script exists only to assert the known size of that stress fixture; it is not part of the public panel model.
 
 ## Testing policy
 

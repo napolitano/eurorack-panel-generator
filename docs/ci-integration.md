@@ -43,9 +43,9 @@ jobs:
           panelgen validate --panel frontpanel/panel.yaml
           panelgen build \
             --panel frontpanel/panel.yaml \
-            --algorithms frontpanel/algorithms.yaml \
-            --variants frontpanel/variants \
             --output-dir "$GITHUB_WORKSPACE/build/frontpanels"
+
+          # Add --algorithms and/or --variants only when this host project uses them.
 
       - name: KiCad DRC and Gerber ZIP export
         run: |
@@ -58,7 +58,7 @@ jobs:
             -v "$FONT_DIR:$FONT_DIR:ro" \
             -w /work \
             kicad/kicad:10.0.5 \
-            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; ./tools/eurorack-panel-generator/scripts/export_kicad.sh build/frontpanels'
+            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./tools/eurorack-panel-generator/scripts/export_kicad.sh build/frontpanels'
 
       - uses: actions/upload-artifact@v7
         with:
@@ -67,8 +67,7 @@ jobs:
           if-no-files-found: error
 ```
 
-The helper script resolves the generator repository relative to itself and invokes its checked-in
-`panelgen.py`, so the KiCad container does not depend on Python packages installed only on the host.
+The helper script resolves the generator repository relative to itself and invokes its checked-in `panelgen.py`, so the KiCad container does not depend on Python packages installed only on the host. For a host project with optional matrix/variant inputs, add those CLI flags explicitly rather than creating placeholders.
 
 ## Reproducible timestamps
 
@@ -95,7 +94,7 @@ This repository itself gates:
 - branch coverage;
 - package build/Twine validation;
 - wheel smoke test;
-- complete Drift matrix generation;
+- representative static-panel generation and advanced matrix/variant generation;
 - KiCad 10 DRC;
 - timestamped Gerber/drill ZIP contract;
 - CodeQL.

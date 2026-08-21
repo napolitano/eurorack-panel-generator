@@ -38,7 +38,7 @@ panelgen build \
 | Option | Required | Meaning |
 | --- | --- | --- |
 | `--panel PATH` | yes | Panel YAML definition. |
-| `--algorithms PATH` | no | Optional `eurorack-panel-algorithms/v1` bank/algorithm matrix. Omit it for a static panel. |
+| `--algorithms PATH` | no | Optional `eurorack-panel-algorithms/v1` bank/identity matrix. Omit it for a static panel. |
 | `--variants DIR` | no | Optional directory whose direct `*.yaml` children define variants. Omit it to use the built-in **KiCad Standard** PCB variant. |
 | `--output-dir DIR` | yes | Caller-selected output root. |
 | `--out DIR` | yes | Alias for `--output-dir`. |
@@ -132,27 +132,50 @@ exit status as a failed build.
 
 ## Source-checkout invocation
 
-```bash
-python panelgen.py validate --panel frontpanel/panel.yaml
-python panelgen.py build --panel frontpanel/panel.yaml --output-dir build/frontpanel
+Static panel — the normal minimum:
 
-# Algorithmic/multi-variant example:
-python panelgen.py build --panel examples/drift/panel.yaml --algorithms examples/drift/algorithms.yaml --variants examples/drift/variants --output-dir build/drift-frontpanels
-python panelgen.py export-gerbers --root build/drift-frontpanels
+```bash
+python panelgen.py validate --panel examples/quantizer/panel.yaml
+python panelgen.py build --panel examples/quantizer/panel.yaml --output-dir build/quantizer
+python panelgen.py export-gerbers --root build/quantizer
 ```
+
+Static panel with explicit variants:
+
+```bash
+python panelgen.py build \
+  --panel frontpanel/panel.yaml \
+  --variants frontpanel/variants \
+  --output-dir build/frontpanels
+```
+
+Optional matrix + explicit variants:
+
+```bash
+python panelgen.py build \
+  --panel examples/drift/panel.yaml \
+  --algorithms examples/drift/algorithms.yaml \
+  --variants examples/drift/variants \
+  --output-dir build/matrix-example
+```
+
+The last form demonstrates optional expansion features; it is not required for ordinary panels.
 
 ## Windows PowerShell
 
 ```powershell
-python .\panelgen.py validate --panel .\frontpanel\panel.yaml
-python .\panelgen.py build --panel .\frontpanel\panel.yaml --output-dir .\build\frontpanel
+python .\panelgen.py validate --panel .\examples\quantizer\panel.yaml
+python .\panelgen.py build --panel .\examples\quantizer\panel.yaml --output-dir .\build\quantizer
 
-# Algorithmic/multi-variant example:
-python .\panelgen.py build --panel .\examples\drift\panel.yaml --algorithms .\examples\drift\algorithms.yaml --variants .\examples\drift\variants --output-dir .\build\drift-frontpanels
+# Optional matrix example:
+python .\panelgen.py build `
+  --panel .\examples\drift\panel.yaml `
+  --algorithms .\examples\drift\algorithms.yaml `
+  --variants .\examples\drift\variants `
+  --output-dir .\build\matrix-example
 ```
 
-The generation step is pure Python. Manufacturing export additionally requires KiCad's
-`kicad-cli.exe` to be available through `PATH` (or an equivalent containerized invocation).
+The generation step is pure Python. Manufacturing export additionally requires KiCad's `kicad-cli.exe` to be available through `PATH` (or an equivalent containerized invocation).
 
 <p align="center">
   From Munich with 🖤

@@ -134,7 +134,7 @@ jobs:
 
   integration:
     timeout-minutes: 30
-    name: Drift / KiCad 10
+    name: Representative panels / KiCad 10
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -151,16 +151,23 @@ jobs:
           sudo apt-get install -y fonts-ubuntu-classic
           fc-match 'Ubuntu:style=Medium'
           python -m pip install -e .
-      - name: Validate and generate complete Drift fixture
+      - name: Validate and generate representative fixtures
         run: |
+          # Static panel: proves panel.yaml is sufficient and the built-in KiCad Standard default works.
+          panelgen validate --panel examples/quantizer/panel.yaml
+          panelgen build \
+            --panel examples/quantizer/panel.yaml \
+            --output-dir "$GITHUB_WORKSPACE/build/quantizer"
+
+          # Advanced stress fixture: optional matrix plus explicit output variants.
           panelgen validate --panel examples/drift/panel.yaml
           panelgen build \
             --panel examples/drift/panel.yaml \
             --algorithms examples/drift/algorithms.yaml \
             --variants examples/drift/variants \
-            --output-dir "$GITHUB_WORKSPACE/build/drift-frontpanels"
-      - name: Verify generated manifest
-        run: python scripts/check_build.py build/drift-frontpanels
+            --output-dir "$GITHUB_WORKSPACE/build/matrix-example"
+      - name: Verify matrix fixture manifest
+        run: python scripts/check_build.py build/matrix-example
       - name: KiCad DRC and timestamped Gerber/drill ZIP export
         run: |
           FONT_FILE="$(fc-match -f '%{file}' 'Ubuntu:style=Medium')"
@@ -172,13 +179,15 @@ jobs:
             -v "$FONT_DIR:$FONT_DIR:ro" \
             -w /work \
             kicad/kicad:10.0.5 \
-            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./scripts/export_kicad.sh build/drift-frontpanels'
+            bash -lc 'fc-cache -f >/dev/null 2>&1 || true; bash ./scripts/export_kicad.sh build/quantizer; bash ./scripts/export_kicad.sh build/matrix-example'
       - name: Verify manufacturing ZIP packages
-        run: python scripts/check_build.py build/drift-frontpanels --require-gerbers
+        run: python scripts/check_build.py build/matrix-example --require-gerbers
       - uses: actions/upload-artifact@v7
         with:
-          name: drift-frontpanels
-          path: build/drift-frontpanels/
+          name: representative-frontpanels
+          path: |
+            build/quantizer/
+            build/matrix-example/
           if-no-files-found: error
           retention-days: 14
 

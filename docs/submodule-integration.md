@@ -12,9 +12,9 @@ For the complete copy/paste-ready workflow, including CI and release discipline,
 my-eurorack-module/
 ├── frontpanel/
 │   ├── panel.yaml
-│   ├── algorithms.yaml
-│   ├── variants/
-│   └── fonts/                  # optional project-owned fonts
+│   ├── algorithms.yaml             # optional
+│   ├── variants/                   # optional
+│   └── fonts/                      # optional project-owned fonts
 ├── tools/
 │   └── eurorack-panel-generator/
 └── build/frontpanels/
@@ -48,7 +48,7 @@ python ./tools/eurorack-panel-generator/panelgen.py build \
   --output-dir ./build/frontpanels
 ```
 
-`--algorithms` and `--variants` are additive, optional inputs. Omitting `--variants` selects the built-in KiCad Standard PCB variant.
+`panel.yaml` is the only mandatory design input. `--algorithms` and `--variants` are additive, optional inputs. Omitting `--variants` selects the built-in KiCad Standard PCB variant; omitting `--algorithms` produces a normal static panel.
 
 A pre-existing target file is an error. Add `--force` only for an intentional regeneration; panelgen
 then replaces only paths recorded in its managed-output marker.

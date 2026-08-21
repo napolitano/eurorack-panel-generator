@@ -6,11 +6,11 @@ manufacturing data.
 
 ## Generated KiCad project
 
-Each PCB variant produces matching files with the same basename:
+Each PCB target produces matching files with the same basename. The basename is compact for static panels and expands only when optional matrix/variant identities require it:
 
 ```text
-panel-bank-algorithm-variant.kicad_pro
-panel-bank-algorithm-variant.kicad_pcb
+<generated-target>.kicad_pro
+<generated-target>.kicad_pcb
 fabrication.json
 LICENSE-GENERATED.md
 ```
@@ -77,7 +77,7 @@ export command is explicit and reviewable.
 One UTC timestamp is resolved for an entire export invocation. Example:
 
 ```text
-drift-classic-perlin-pcb-enig-gerbers-20260821T011700Z.zip
+example-module-pcb-enig-gerbers-20260821T011700Z.zip
 ```
 
 The source board is copied to a temporary board with the same timestamp before KiCad export. Therefore

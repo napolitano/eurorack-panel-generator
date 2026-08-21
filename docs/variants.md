@@ -77,8 +77,7 @@ order form.
 
 ### Standard PCB
 
-Drift maps both semantic roles to `F.SilkS`, producing a conventional black-solder-mask/white-silkscreen
-front panel.
+A conventional standard-PCB panel normally maps both semantic roles to `F.SilkS`, producing a black-solder-mask/white-silkscreen front panel.
 
 ### ENIG PCB
 

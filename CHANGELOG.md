@@ -20,7 +20,7 @@ first public release is currently targeted at `0.1.0`.
 - True negative output-jack artwork with glyph and jack clearances subtracted from the backing.
 - Managed output ownership for safe use inside host repositories.
 - Git-submodule integration and caller-selected output directories.
-- Drift as a self-contained regression example with 28 algorithms across seven banks.
+- Multiple representative fixtures: a static Quantizer panel and an advanced Drift matrix stress fixture.
 - Repository CI, CodeQL scanning, Dependabot, contribution templates, and generated GitHub Wiki.
 - Comprehensive user, schema, manufacturing, integration, and contributor documentation.
 - Semantic jack-to-control connections with Bézier, rounded, and wurly routing plus solid/dashed/dotted strokes.
@@ -34,6 +34,7 @@ first public release is currently targeted at `0.1.0`.
 
 ### Changed
 
+- Documentation now consistently presents panelgen as a general declarative Eurorack front-panel generator; Drift is documented only as an advanced matrix regression fixture.
 - Package version is now `0.1.0.dev0` to make the unreleased status explicit.
 - Documentation under `docs/` is canonical; the GitHub Wiki is generated from it.
 - The repository no longer carries or requires original Drift KiCad files.

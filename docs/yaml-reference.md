@@ -8,6 +8,22 @@ adds cross-field and geometric rules that JSON Schema alone does not express con
 The project is **unreleased / pre-alpha**. Schema names already carry a version so incompatible changes
 can be made deliberately before the first stable release.
 
+
+## Input roles: required versus optional
+
+Panelgen has one required project input: `panel.yaml`. Other inputs extend the build rather than define the core panel model:
+
+| Input | Required | Purpose |
+| --- | --- | --- |
+| `panel.yaml` | yes | Physical panel, labels, typography, artwork, metadata, and licensing policy. |
+| referenced SVG/font assets | no | Reusable graphics or exact project-owned fonts. |
+| `algorithms.yaml` | no | Expand one panel into multiple labeled matrix entries. |
+| `variants/*.yaml` | no | Replace the built-in KiCad Standard output with explicit output/manufacturing policies. |
+
+A static panel is therefore a complete first-class project, not a degenerate identity matrix.
+
+> **Naming note:** the current optional matrix file and CLI flag are named `algorithms.yaml` / `--algorithms` because that feature was introduced for algorithm-labeled panel editions. They are an optional build-expansion mechanism, not a requirement or the core abstraction of panelgen.
+
 ## 1. Coordinate and number conventions
 
 All physical coordinates and dimensions are millimeters.
@@ -43,7 +59,7 @@ fonts: {}
 identity: {}
 style: {}
 elements: []
-artwork: []                 # optional legacy/freeform artwork
+artwork: []                 # optional declarative panel artwork
 generated_files_license: {} # optional; defaults are defined by panelgen
 ```
 
@@ -65,10 +81,10 @@ Example:
 
 ```yaml
 panel:
-  id: drift
-  name: Drift
+  id: example-module
+  name: Example Module
   format: eurorack-3u
-  hp: 4
+  hp: 8
   height_mm: "128.5000"
   thickness_mm: "1.6000"
 ```
@@ -93,22 +109,19 @@ Use the optional top-level `metadata` block to populate KiCad's native title blo
 
 ```yaml
 metadata:
-  company: Axel Napolitano
+  company: Example Builder
   revision: Unreleased
   comments:
-    - Free Modular Drift algorithm-specific front panel
+    - Declaratively generated Eurorack front panel
 ```
 
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `company` | no | Company/author string written to the KiCad title block. If omitted, panelgen falls back to `generated_files_license.copyright_holder`. |
 | `revision` | no | Revision text written to the KiCad title block. |
-| `comments` | no | Up to four additional title-block comments. Panelgen reserves the other comment slots for bank, variant, generator/source, and license traceability. |
+| `comments` | no | Up to four additional title-block comments. Panelgen uses remaining comment slots for applicable build identity, variant, generator/source, and license traceability. |
 
-For every generated PCB, panelgen also writes the build-specific title, generation date, bank, variant,
-generator version, source YAML, and license into the native KiCad title block. The matching `.kicad_pro`
-contains project text variables such as `PANEL_NAME`, `BANK`, `ALGORITHM`, `VARIANT`, `GENERATED_AT`, and
-`REVISION`.
+For every generated PCB, panelgen also writes the build-specific title, generation date, applicable matrix identity, variant, generator version, source YAML, and license into the native KiCad title block. The matching `.kicad_pro` always contains core variables such as `PANEL_NAME`, `VARIANT`, `GENERATED_AT`, and `REVISION`; matrix-specific variables such as `BANK` and `ALGORITHM` are only meaningful when a matrix is supplied.
 
 ## 5. `fonts`
 
@@ -142,7 +155,7 @@ workstation.
 
 ## 6. `identity`
 
-`identity` positions the module name and the per-build algorithm name.
+`identity` positions panel identity text. The module identity is part of every build. The `algorithm` identity is optional and is only rendered when an `algorithms.yaml` matrix is supplied; static panels do not need it.
 
 ```yaml
 identity:
@@ -164,8 +177,7 @@ Each entry accepts:
 | `y_mm` | no | mm | Vertical text reference point. |
 | `anchor` | no | `baseline`, `center` | Vertical interpretation of the supplied position. |
 
-The current renderer centers identity text horizontally around `x_mm`. The module name comes from
-`panel.name`; the algorithm text comes from `algorithms.yaml`.
+The current renderer centers identity text horizontally around `x_mm`. The module name comes from `panel.name`. When a build matrix is supplied, the optional algorithm text comes from `algorithms.yaml`; without a matrix, no dummy or empty algorithm label is generated.
 
 ## 7. `style`
 
@@ -592,7 +604,7 @@ frontpanel/
 └── panel.yaml
 ```
 
-With that input, `panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel` generates one KiCad Standard PCB project. Add `algorithms.yaml` only for algorithm-specific identities and a `variants/` directory only for explicit alternate output policies.
+With that input, `panelgen build --panel frontpanel/panel.yaml --output-dir build/frontpanel` generates one KiCad Standard PCB project. Add `algorithms.yaml` only for matrix-driven identity labels and a `variants/` directory only for explicit alternate output policies.
 
 `panel.yaml`:
 
